@@ -19,7 +19,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 h1{font-size:18px;margin:0;font-weight:700}
 .st{font-size:13px;color:var(--dim)}
 .st b{color:var(--acc)}
-.cam{position:relative;background:#000;aspect-ratio:16/9;width:100%;max-height:52vh;overflow:hidden;touch-action:none}
+.cam{--ar:1.7778;position:relative;background:#000;aspect-ratio:var(--ar);width:min(100%,calc(78vh * var(--ar)));margin:0 auto;overflow:hidden;touch-action:none}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cam .hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 .flash{animation:fl .35s}
@@ -53,7 +53,7 @@ h2{font-size:15px;margin:14px 14px 6px}
 details{padding:0 14px 20px}
 summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 .err{padding:12px 14px;color:var(--warn)}
-@media(min-width:900px){main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 20px;max-width:1300px;margin:auto}.cam{max-height:none}}
+@media(min-width:900px){main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 20px;max-width:1400px;margin:auto}.cam{width:min(100%,calc(82vh * var(--ar)))}}
 </style>
 </head>
 <body>
@@ -160,6 +160,9 @@ cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
 cam.addEventListener('pointerup',()=>{drag=null;if(roi.w<.02||roi.h<.02)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
 
+// El recuadro adopta la proporción real del vídeo (vertical u horizontal) y la sigue si giras el móvil
+function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('--ar',(v.videoWidth/v.videoHeight).toFixed(4))}
+v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();prev=null});
 function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
   const s=Math.min(W/vw,H/vh);return{w:vw*s,h:vh*s,x:(W-vw*s)/2,y:(H-vh*s)/2}}
 
