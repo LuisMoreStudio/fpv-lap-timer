@@ -84,7 +84,7 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<header><h1>FPV Lap Timer</h1><div class="st" id="st">Cámara apagada</div><button class="sm" id="bFs" hidden>⛶ Pantalla completa</button></header>
+<header><h1>FPV Lap Timer <span class="tag" id="ver"></span></h1><div class="st" id="st">Cámara apagada</div><button class="sm" id="bFs" hidden>⛶ Pantalla completa</button></header>
 <div class="empty" id="iosTip" hidden>En iPhone: botón Compartir → <b>Añadir a pantalla de inicio</b> y ábrela desde el icono: se ve sin barra del navegador.</div>
 <main>
 <section>
@@ -134,6 +134,7 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
   <div id="hist"></div>
   <h2>Capturas guardadas <span class="tag" id="usage"></span></h2>
   <div class="ctl"><button id="bClear" class="sm">Vaciar todas las capturas</button></div>
+  <details><summary>Novedades <span id="ver2"></span></summary><div id="news" class="tag" style="font-size:13px;line-height:1.5"></div></details>
   <details><summary>Cómo usarlo con drones pequeños y rápidos</summary>
   <p>1. Móvil fijo en trípode, a 1–2 m de la puerta, fondo estático (cielo o pared mejor que árboles o gente).<br>
   2. Marca la puerta ajustada al hueco pero <b>ancha en el sentido del vuelo</b>: a 60 fps un dron a 80 km/h avanza ~37 cm entre fotogramas; si la zona es estrecha en esa dirección puede cruzarla entre dos fotogramas sin que se vea.<br>
@@ -517,6 +518,26 @@ cam.addEventListener('pointerup',ptrEnd);cam.addEventListener('pointercancel',pt
 cam.addEventListener('click',()=>{if(cam.classList.contains('mini')&&!mMoved)camWrap.scrollIntoView({behavior:'smooth',block:'start'});mMoved=false});
 addEventListener('resize',()=>{applyW();placeMini()});
 setInterval(setMini,500);
+// ---------- versión ----------
+// Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
+const APP_VERSION='0.9.0';
+const NEWS=[
+ ['0.9.0','Versionado de la app y esta sección de novedades.'],
+ ['0.8.0','Pellizco para cambiar el tamaño de la cámara flotante; la cámara arranca sola si el permiso ya está concedido.'],
+ ['0.7.0','Cámara flotante arrastrable con el dedo.'],
+ ['0.6.1','Reactivar la cámara si el navegador la corta, sin perder las vueltas.'],
+ ['0.6.0','Cámara flotante en miniatura al hacer scroll.'],
+ ['0.5.0','Estadísticas de visitas (Vercel Analytics).'],
+ ['0.4.2','Arreglo del sonido en móvil.'],
+ ['0.4.1','Ajustes del OSD.'],
+ ['0.4.0','OSD estilo Betaflight sobre la cámara.'],
+ ['0.3.0','Capturas de cada pase, detección fina, selector de cámara, sonidos y pantalla completa.'],
+ ['0.2.0','Visor más grande con la proporción real del vídeo.'],
+ ['0.1.1','Avisos claros del permiso de cámara.'],
+ ['0.1.0','Primera versión.']];
+$('ver').textContent='v'+APP_VERSION;$('ver2').textContent='· v'+APP_VERSION;
+$('news').innerHTML=NEWS.map(([v,t])=>'<b>v'+v+'</b> · '+esc(t)).join('<br>');
+const seenV=lsGet('cfg_seenVersion');if(seenV&&seenV!==APP_VERSION)msgUntil=performance.now()+5000,$('st').innerHTML='<b>Actualizada a v'+APP_VERSION+'</b>';lsSet('cfg_seenVersion',APP_VERSION);
 // ---------- pantalla completa ----------
 // Android/escritorio: Fullscreen API. Si sales de ella (o el sistema la quita), el siguiente toque vuelve a entrar.
 // iPhone no permite pantalla completa en webs: se usa como app desde la pantalla de inicio (manifest).

@@ -1,0 +1,50 @@
+# Changelog · FPV Lap Timer
+
+Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.MENOR.PARCHE).
+- **MENOR** (0.x.0): funciones nuevas.
+- **PARCHE** (0.0.x): arreglos y ajustes.
+Cada versión tiene su etiqueta en Git (`vX.Y.Z`) y se ve en la app (cabecera y "Novedades").
+
+## 0.9.0 · 28 nov 2026
+- Versionado de la app: número de versión en la cabecera, sección "Novedades" y este changelog.
+
+## 0.8.0 · 28 nov 2026
+- Pellizco con dos dedos para cambiar el tamaño de la cámara flotante (recuerda el tamaño).
+- La cámara arranca sola al abrir la app si el navegador ya tiene el permiso concedido.
+
+## 0.7.0 · 28 nov 2026
+- La cámara flotante se puede arrastrar con el dedo y recuerda su posición.
+
+## 0.6.1 · 28 nov 2026
+- Si el navegador o el sistema cortan la cámara, la app lo detecta, para la carrera sin perder las vueltas y deja reactivarla con un toque.
+
+## 0.6.0 · 28 nov 2026
+- Cámara flotante en miniatura (con OSD) al hacer scroll por los ajustes; un toque vuelve arriba.
+
+## 0.5.0 · 28 nov 2026
+- Vercel Web Analytics (visitas, países, dispositivos).
+
+## 0.4.2 · 28 nov 2026
+- Arreglo del sonido en móvil: audio activado en el primer toque y compatible con el interruptor de silencio del iPhone.
+
+## 0.4.1 · 28 nov 2026
+- Ajustes del OSD: sin "+0.00" en empates; aviso de la puerta centrado y oculto si ya hay puerta marcada.
+
+## 0.4.0 · 28 nov 2026
+- OSD estilo Betaflight sobre la cámara: vuelta, crono, mejor, última, media, fps y % de movimiento.
+
+## 0.3.0 · 28 nov 2026
+- Capturas de cada pase (5 fotogramas) guardadas en el navegador, visor y "Quitar pase (falso)".
+- Detección más fina para drones pequeños y rápidos, y calibración de ruido.
+- Selector de cámara y calidad (720p/1080p, 30/60 fps).
+- Sonido en cada paso por meta: 4 tipos, volumen, sonido de mejor vuelta.
+- Pantalla completa (Android) e instalable como app (iPhone, pantalla de inicio).
+
+## 0.2.0 · 28 nov 2026
+- Visor de cámara más grande y con la proporción real del vídeo (vertical u horizontal).
+
+## 0.1.1 · 28 nov 2026
+- Mensajes claros al pedir el permiso de cámara y cuando falla.
+
+## 0.1.0 · 28 nov 2026
+- Primera versión: detección por puerta con la cámara, vuelta mínima, registro de vueltas, voz, historial y CSV.
