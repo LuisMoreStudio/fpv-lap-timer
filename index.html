@@ -5,19 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f0e">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lap Timer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>FPV Lap Timer</title>
 <style>
 /* Cronómetro de vueltas FPV con cámara del móvil.
-   Detección: diferencia entre fotogramas dentro de la zona "puerta" (ROI).
-   Anti-falsos: umbral por píxel, % mínimo de píxeles, tiempo mínimo por vuelta,
-   y descarte si cambia toda la imagen (sacudida / cambio de exposición). */
+   Detección: diferencia entre fotogramas dentro de la puerta (ROI), muestreada a resolución casi nativa
+   para drones pequeños. Cada pase guarda 5 fotogramas (2 antes, el del disparo, 2 después) en IndexedDB.
+   Las vueltas salen de la lista de pases: quitar un pase falso fusiona las dos vueltas afectadas. */
 :root{--bg:#0b0f0e;--panel:#141a19;--ink:#eef5f2;--dim:#8a9894;--acc:#3dffa8;--warn:#ff6f59;--line:#24302d}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,Inter,sans-serif;overflow-x:clip}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px}
-h1{font-size:18px;margin:0;font-weight:700}
-.st{font-size:13px;color:var(--dim)}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px}
+h1{font-size:18px;margin:0;font-weight:700;flex:none}
+.st{font-size:13px;color:var(--dim);text-align:right}
 .st b{color:var(--acc)}
 .cam{--ar:1.7778;position:relative;background:#000;aspect-ratio:var(--ar);width:min(100%,calc(78vh * var(--ar)));margin:0 auto;overflow:hidden;touch-action:none}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -29,35 +35,53 @@ h1{font-size:18px;margin:0;font-weight:700}
 .big small{display:block;color:var(--dim);font-size:12px}
 .big span{font:700 clamp(22px,7vw,34px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
 #cur{color:var(--acc)}
-.meter{height:8px;background:var(--line);position:relative}
+.meter{height:10px;background:var(--line);position:relative}
 .meter i{position:absolute;inset:0 auto 0 0;background:var(--acc);width:0}
+.meter u{position:absolute;inset:0 auto 0 0;background:rgba(255,255,255,.18);width:0}
 .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--warn)}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px}
-button{font:600 16px system-ui;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button,select{font:600 16px system-ui;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+select{font-weight:400;width:100%}
 button.pri{background:var(--acc);color:#04130c;border-color:var(--acc)}
 button.stop{background:var(--warn);color:#fff;border-color:var(--warn)}
-button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.sm{min-height:34px;padding:0 10px;font-size:14px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.4}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:0 14px 12px}
 .set label{font-size:13px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+.set .full{grid-column:1/-1}
 .set input[type=range]{width:100%;accent-color:var(--acc)}
 .set input[type=text]{font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
-.chk{flex-direction:row!important;align-items:center;gap:8px!important}
+.chk{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.row{display:flex;gap:8px;align-items:center}
+.row select{flex:1}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td,th{padding:7px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td,th{padding:6px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
 th{font-size:12px;color:var(--dim);font-weight:500}
 td:first-child,th:first-child{text-align:left}
 tr.best td{color:var(--acc)}
+td img{width:64px;height:40px;object-fit:cover;border-radius:4px;display:block;cursor:pointer;background:#000}
+.tag{font-size:11px;color:var(--dim)}
 h2{font-size:15px;margin:14px 14px 6px}
 .empty{padding:10px 14px;color:var(--dim);font-size:14px}
 details{padding:0 14px 20px}
 summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
-.err{padding:12px 14px;color:var(--warn)}
+.view{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9;display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.view.on{display:flex}
+.view .main{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.view .main img{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}
+.view .strip{display:flex;gap:6px;justify-content:center;padding:8px 0;overflow-x:auto}
+.view .strip img{width:72px;height:48px;object-fit:cover;border:2px solid transparent;border-radius:4px;cursor:pointer;flex:none}
+.view .strip img.sel{border-color:var(--acc)}
+.view .info{text-align:center;font-size:14px;color:var(--ink);padding:4px}
+.view .ctl{justify-content:center;padding:6px 0}
 @media(min-width:900px){main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 20px;max-width:1400px;margin:auto}.cam{width:min(100%,calc(82vh * var(--ar)))}}
 </style>
 </head>
 <body>
-<header><h1>FPV Lap Timer</h1><div class="st" id="st">Cámara apagada</div></header>
+<header><h1>FPV Lap Timer</h1><div class="st" id="st">Cámara apagada</div><button class="sm" id="bFs" hidden>⛶ Pantalla completa</button></header>
+<div class="empty" id="iosTip" hidden>En iPhone: botón Compartir → <b>Añadir a pantalla de inicio</b> y ábrela desde el icono: se ve sin barra del navegador.</div>
 <main>
 <section>
   <div class="cam" id="cam">
@@ -65,7 +89,7 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
     <canvas id="ov"></canvas>
     <div class="hint" id="hint">Arrastra sobre la imagen para marcar la puerta</div>
   </div>
-  <div class="meter" title="Movimiento en la puerta"><i id="mi"></i><b id="mb"></b></div>
+  <div class="meter" title="Movimiento en la puerta"><u id="mu"></u><i id="mi"></i><b id="mb"></b></div>
   <div class="big">
     <div><small>Vuelta actual</small><span id="cur">0.00</span></div>
     <div><small>Última</small><span id="last">–</span></div>
@@ -74,195 +98,353 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
   <div class="ctl">
     <button id="bCam" class="pri">Activar cámara</button>
     <button id="bArm" disabled>Armar</button>
-    <button id="bMan" disabled>Vuelta manual</button>
+    <button id="bMan" disabled>Pase manual</button>
     <button id="bUndo" disabled>Deshacer</button>
+    <button id="bCal" disabled>Calibrar ruido</button>
   </div>
   <div class="set">
-    <label>Sensibilidad (% de puerta con movimiento) <input type="range" id="sens" min="1" max="40" value="6"><span id="sensV"></span></label>
-    <label>Vuelta mínima (s) <input type="range" id="minLap" min="1" max="30" step="0.5" value="4"><span id="minLapV"></span></label>
-    <label>Umbral por píxel <input type="range" id="pix" min="10" max="80" value="30"><span id="pixV"></span></label>
-    <label>Piloto / dron <input type="text" id="pilot" placeholder="Luis · 5&quot;"></label>
+    <label class="full">Cámara
+      <div class="row"><select id="camSel"><option value="">Trasera (por defecto)</option></select>
+      <select id="qual" style="max-width:150px"><option value="720">720p · 60 fps</option><option value="1080">1080p · 60 fps</option><option value="1080s">1080p · 30 fps</option></select></div>
+    </label>
+    <label>Sensibilidad (% de puerta con movimiento) <input type="range" id="sens" min="0.1" max="20" step="0.1" value="1.5"><span id="sensV"></span></label>
+    <label>Umbral por píxel <input type="range" id="pix" min="8" max="80" value="25"><span id="pixV"></span></label>
+    <label>Vuelta mínima (s) <input type="range" id="minLap" min="0.5" max="30" step="0.5" value="3"><span id="minLapV"></span></label>
+    <label>Piloto / dron <input type="text" id="pilot" placeholder="Luis · Tiny 65"></label>
+    <label class="chk full"><input type="checkbox" id="beep" checked> Sonido en cada paso por meta</label>
+    <label>Tipo de sonido
+      <select id="snd"><option value="click">Clic suave</option><option value="beep">Pitido</option><option value="double">Doble tono fuerte</option><option value="siren">Sirena corta</option></select>
+    </label>
+    <label>Volumen <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.6"><span class="row" style="justify-content:space-between"><span id="volV"></span><button class="sm" id="bTest" type="button">Probar</button></span></label>
+    <label class="chk"><input type="checkbox" id="bestSnd" checked> Sonido especial en mejor vuelta</label>
     <label class="chk"><input type="checkbox" id="voice" checked> Cantar tiempo en voz</label>
-    <label class="chk"><input type="checkbox" id="beep" checked> Pitido al pasar</label>
+    <label class="chk full"><input type="checkbox" id="capOn" checked> Guardar capturas de cada pase (5 fotogramas)</label>
   </div>
 </section>
 <section>
-  <h2>Sesión actual</h2>
+  <h2>Sesión actual <span class="tag" id="ign"></span></h2>
   <div id="laps"></div>
   <div class="ctl"><button id="bSave" disabled>Guardar sesión</button><button id="bCsv">Exportar CSV</button></div>
   <h2>Historial</h2>
   <div id="hist"></div>
-  <details><summary>Cómo usarlo</summary>
-  <p>1. Móvil fijo en trípode, cámara mirando a la puerta (el obstáculo) con fondo lo más estático posible; mejor contra cielo o pared que contra árboles.<br>
-  2. Activar cámara y arrastrar un rectángulo justo en el hueco de la puerta.<br>
-  3. Ajusta la sensibilidad mirando la barra: con el dron parado debe quedar por debajo de la marca roja, y al cruzar debe pasarla.<br>
+  <h2>Capturas guardadas <span class="tag" id="usage"></span></h2>
+  <div class="ctl"><button id="bClear" class="sm">Vaciar todas las capturas</button></div>
+  <details><summary>Cómo usarlo con drones pequeños y rápidos</summary>
+  <p>1. Móvil fijo en trípode, a 1–2 m de la puerta, fondo estático (cielo o pared mejor que árboles o gente).<br>
+  2. Marca la puerta ajustada al hueco pero <b>ancha en el sentido del vuelo</b>: a 60 fps un dron a 80 km/h avanza ~37 cm entre fotogramas; si la zona es estrecha en esa dirección puede cruzarla entre dos fotogramas sin que se vea.<br>
+  3. Con la puerta vacía pulsa <b>Calibrar ruido</b> (3 s): fija la sensibilidad justo por encima del ruido de la imagen.<br>
   4. Armar. La primera pasada arranca el crono; cada pasada siguiente cierra una vuelta.<br>
-  5. "Vuelta mínima" evita contar dos veces la misma pasada: ponla algo por debajo de tu vuelta más rápida.</p>
-  <p>Con poca luz la cámara baja los fps y el dron sale borroso: funciona, pero la precisión baja. Precisión típica: ±1 fotograma (≈17 ms a 60 fps, 33 ms a 30 fps).</p>
+  5. Revisa las capturas: toca la miniatura de cada vuelta. Si un pase es falso, "Quitar pase" lo elimina y fusiona las dos vueltas. Si falta un pase, la vuelta saldrá doble: se ve en los tiempos.</p>
+  <p>Más luz = obturación más rápida = dron menos borroso y más fps. Con poca luz el móvil baja a 30 fps o menos y los drones pequeños pueden no detectarse. Las capturas se guardan solo en este navegador y este dispositivo.</p>
   </details>
 </section>
 </main>
+<div class="view" id="view">
+  <div class="info" id="vInfo"></div>
+  <div class="main"><img id="vImg" alt="Captura del pase"></div>
+  <div class="strip" id="vStrip"></div>
+  <div class="ctl">
+    <button id="vPrev">◀ Pase anterior</button>
+    <button id="vNext">Pase siguiente ▶</button>
+    <button id="vDel" class="stop">Quitar pase (falso)</button>
+    <button id="vClose" class="pri">Cerrar</button>
+  </div>
+</div>
 <script>
 {
 const $=id=>document.getElementById(id);
 const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d'),cam=$('cam');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
-const WW=160,WH=90; work.width=WW; work.height=WH;
-let stream=null,roi=load('roi',{x:.4,y:.3,w:.2,h:.4}),prev=null,armed=false,running=false;
-let tStart=0,tLastCross=-1e9,laps=[],fps=0,fCount=0,fT=0,wakeLock=null,ac=null;
+const glob=document.createElement('canvas'),gctx=glob.getContext('2d',{willReadFrequently:true});glob.width=64;glob.height=36;
+let stream=null,roi=load('roi',{x:.4,y:.3,w:.2,h:.4}),prev=null,prevG=null,armed=false;
+let crosses=[],sid=null,fps=0,fCount=0,fT=0,wakeLock=null,ac=null,ignored=0,tLastCross=-1e9,peak=0,calib=null,settingsTxt='';
 let hist=load('hist',[]);
-const cfg=['sens','minLap','pix','pilot'];
-cfg.forEach(k=>{const s=localStorage.getItem('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{try{localStorage.setItem('cfg_'+k,$(k).value)}catch(e){}labels()})});
-['voice','beep'].forEach(k=>{const s=localStorage.getItem('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>{try{localStorage.setItem('cfg_'+k,$(k).checked?'1':'0')}catch(e){}})});
+// ---------- ajustes recordados ----------
+['sens','minLap','pix','pilot','snd','vol','qual'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});
+['voice','beep','bestSnd','capOn'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>lsSet('cfg_'+k,$(k).checked?'1':'0'))});
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,val){try{localStorage.setItem(k,val)}catch(e){}}
 function load(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d}catch(e){return d}}
-function save(k,val){try{localStorage.setItem(k,JSON.stringify(val))}catch(e){}}
-function labels(){$('sensV').textContent=$('sens').value+' %';$('minLapV').textContent=$('minLap').value+' s';$('pixV').textContent=$('pix').value;$('mb').style.left=Math.min(100,$('sens').value*2.5)+'%'}
+function save(k,val){lsSet(k,JSON.stringify(val))}
+function labels(){$('sensV').textContent=(+$('sens').value).toFixed(1)+' %';$('minLapV').textContent=$('minLap').value+' s';$('pixV').textContent=$('pix').value;$('volV').textContent=Math.round($('vol').value*100)+' %';$('mb').style.left=meterPos(+$('sens').value)+'%'}
+const meterPos=p=>Math.min(100,Math.sqrt(p/20)*100); // escala raíz: más resolución en valores bajos
 labels();
 const fmt=s=>s>=60?Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-$('bCam').onclick=async()=>{
-  if(stream){stopCam();return}
+// ---------- IndexedDB para capturas ----------
+let dbP=null;
+function db(){if(!dbP)dbP=new Promise((res,rej)=>{const r=indexedDB.open('fpvlap',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('caps',{keyPath:'id'});s.createIndex('sid','sid')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return dbP}
+async function dbDo(mode,fn){const d=await db();return new Promise((res,rej)=>{const tx=d.transaction('caps',mode);const st=tx.objectStore('caps');const out=fn(st);tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);tx.onerror=()=>rej(tx.error)})}
+const capPut=c=>dbDo('readwrite',s=>s.put(c)).catch(()=>{});
+const capGet=id=>dbDo('readonly',s=>s.get(id)).catch(()=>null);
+const capDel=id=>dbDo('readwrite',s=>s.delete(id)).catch(()=>{});
+const capBySid=id=>dbDo('readonly',s=>s.index('sid').getAll(id)).catch(()=>[]);
+const capClear=()=>dbDo('readwrite',s=>s.clear()).catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+async function usage(){try{const e=await navigator.storage.estimate();$('usage').textContent='· '+(e.usage/1048576).toFixed(1)+' MB usados en este navegador'}catch(e){}}
+usage();
+
+// ---------- cámara ----------
+async function listCams(){
+  try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const cur=lsGet('cfg_cam')||'';
+    $('camSel').innerHTML='<option value="">Trasera (por defecto)</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||('Cámara '+(i+1)))}</option>`).join('');
+    $('camSel').value=ds.some(d=>d.deviceId===cur)?cur:'';
+  }catch(e){}
+}
+function constraints(){
+  const q=$('qual').value,id=$('camSel').value;
+  const video={width:{ideal:q==='720'?1280:1920},height:{ideal:q==='720'?720:1080},frameRate:{ideal:q==='1080s'?30:60}};
+  if(id)video.deviceId={exact:id};else video.facingMode={ideal:'environment'};
+  return{audio:false,video};
+}
+async function startCam(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').innerHTML='<span style="color:var(--warn)">Este navegador no da acceso a la cámara. Ábrela en Chrome o Safari.</span>';return}
   $('st').textContent='Pidiendo permiso de cámara…';
   const slow=setTimeout(()=>{if(!stream)$('st').innerHTML='<span style="color:var(--warn)">El navegador no responde al permiso. Revisa el icono de cámara en la barra de direcciones o los permisos de cámara del sistema.</span>'},6000);
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
-    v.srcObject=stream;await v.play();
-    $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
-    $('bArm').disabled=false;$('bMan').disabled=false;
-    try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
-    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
-    loop();
+    stream=await navigator.mediaDevices.getUserMedia(constraints());
     clearTimeout(slow);
-  }catch(e){clearTimeout(slow);stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra ninguna cámara',NotReadableError:'la cámara la está usando otra app'};
+    v.srcObject=stream;await v.play();
+    const s=stream.getVideoTracks()[0].getSettings();settingsTxt=(s.width||'?')+'×'+(s.height||'?')+' @'+Math.round(s.frameRate||0);
+    $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
+    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;
+    try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
+    audio();prev=null;prevG=null;
+    listCams();loop();
+  }catch(e){clearTimeout(slow);stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra esa cámara',NotReadableError:'la cámara la está usando otra app',OverconstrainedError:'esa cámara no admite esta calidad, prueba otra'};
     $('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(m[e.name]||e.name||e)+'</span>';}
-};
-function stopCam(){stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;armed=false;running=false;
-  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');$('bArm').disabled=true;$('bMan').disabled=true;armUI();wakeLock?.release?.();}
+}
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;armed=false;
+  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);armUI();wakeLock?.release?.();}
+$('bCam').onclick=()=>stream?stopCam():startCam();
+const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;startCam()}};
+$('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
 
+// ---------- armado / pases ----------
 $('bArm').onclick=()=>{
-  if(armed){armed=false;running=false;}
-  else{armed=true;running=false;laps=[];tLastCross=-1e9;renderLaps();}
+  if(armed){armed=false}
+  else{armed=true;crosses=[];ignored=0;tLastCross=-1e9;sid='s'+Date.now();renderLaps()}
   armUI();
 };
-function armUI(){const b=$('bArm');b.textContent=armed?'Parar':'Armar';b.className=armed?'stop':'';
-  $('st').innerHTML=!stream?'Cámara apagada':armed?(running?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada'):'Cámara lista'}
-$('bMan').onclick=()=>cross(performance.now()/1000,true);
-$('bUndo').onclick=()=>{if(laps.length){laps.pop();renderLaps()}};
+const running=()=>armed&&crosses.length>0;
+function armUI(){const b=$('bArm');b.textContent=armed?'Parar':'Armar';b.className=armed?'stop':''}
+$('bMan').onclick=()=>{if(armed)cross(performance.now(),true,0)};
+$('bUndo').onclick=()=>{const c=crosses.pop();if(c&&c.cap)capDel(c.cap);renderLaps()};
 
-// Dibujo de la puerta (ROI) arrastrando
+// ---------- calibración de ruido ----------
+$('bCal').onclick=()=>{calib={until:performance.now()+3000,max:0};$('bCal').textContent='Calibrando… no pases nada';$('bCal').disabled=true};
+
+// ---------- puerta (ROI) ----------
 let drag=null;
 function rel(e){const r=videoRect();const b=cam.getBoundingClientRect();
   return{x:Math.max(0,Math.min(1,(e.clientX-b.left-r.x)/r.w)),y:Math.max(0,Math.min(1,(e.clientY-b.top-r.y)/r.h))}}
 cam.addEventListener('pointerdown',e=>{drag=rel(e);cam.setPointerCapture(e.pointerId)});
 cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
-cam.addEventListener('pointerup',()=>{drag=null;if(roi.w<.02||roi.h<.02)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
-
-// El recuadro adopta la proporción real del vídeo (vertical u horizontal) y la sigue si giras el móvil
+cam.addEventListener('pointerup',()=>{drag=null;if(roi.w<.01||roi.h<.01)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
 function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('--ar',(v.videoWidth/v.videoHeight).toFixed(4))}
-v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();prev=null});
+v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();prev=null;prevG=null});
 function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
   const s=Math.min(W/vw,H/vh);return{w:vw*s,h:vh*s,x:(W-vw*s)/2,y:(H-vh*s)/2}}
 
+// ---------- búfer de fotogramas para capturas ----------
+const RING=3,ring=[],capW=360;let ringI=0,capBox=null,pend=null;
+for(let i=0;i<RING;i++){const c=document.createElement('canvas');ring.push(c)}
+function captureBox(vw,vh){ // zona de la puerta ampliada un 60 % para ver el contexto
+  const cx=(roi.x+roi.w/2)*vw,cy=(roi.y+roi.h/2)*vh,w=Math.min(vw,roi.w*vw*1.6+40),h=Math.min(vh,roi.h*vh*1.6+40);
+  const x=Math.max(0,Math.min(vw-w,cx-w/2)),y=Math.max(0,Math.min(vh-h,cy-h/2));
+  const s=Math.min(1,capW/w);return{x,y,w,h,cw:Math.round(w*s),ch:Math.round(h*s),s}
+}
+function grabTo(c,b){c.width=b.cw;c.height=b.ch;c.getContext('2d').drawImage(v,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
+function copyFrame(src,b,label){
+  const c=document.createElement('canvas');c.width=b.cw;c.height=b.ch;const g=c.getContext('2d');g.drawImage(src,0,0);
+  const vw=v.videoWidth,vh=v.videoHeight;g.strokeStyle='#3dffa8';g.lineWidth=1.5;
+  g.strokeRect((roi.x*vw-b.x)*b.s,(roi.y*vh-b.y)*b.s,roi.w*vw*b.s,roi.h*vh*b.s);
+  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,30,16);g.fillStyle='#fff';g.font='11px system-ui';g.fillText(label,4,12);return c
+}
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+async function finishCapture(p){
+  const blobs=await Promise.all(p.frames.map(toBlob));
+  await capPut({id:p.id,sid:p.sid,t:p.t,pct:p.pct,frames:blobs});
+  renderLaps();usage();
+}
+
+// ---------- bucle de detección ----------
 function loop(){
   if(!stream)return;
-  const cb=(now,meta)=>{process(meta&&meta.mediaTime!=null?meta.mediaTime:performance.now()/1000);loop()};
+  const cb=(now,meta)=>{process(meta&&meta.captureTime?meta.captureTime:now);loop()};
   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(cb);else requestAnimationFrame(t=>cb(t,null));
 }
-let baseT=null;
-function process(t){
+function process(ts){
   if(!v.videoWidth)return;
-  // fps
   fCount++;const pn=performance.now();if(pn-fT>1000){fps=fCount*1000/(pn-fT);fCount=0;fT=pn}
-  // muestreo: ROI a WW x WH, y la imagen completa reducida a una franja de control
   const vw=v.videoWidth,vh=v.videoHeight;
-  wctx.drawImage(v,roi.x*vw,roi.y*vh,roi.w*vw,roi.h*vh,0,0,WW,WH);
-  const a=wctx.getImageData(0,0,WW,WH).data;
-  wctx.drawImage(v,0,0,vw,vh,0,0,64,36);
-  const g=wctx.getImageData(0,0,64,36).data;
-  const th=+$('pix').value;
-  let ch=0,gch=0;
-  if(prev){
-    for(let i=0;i<a.length;i+=8){const d=Math.abs(a[i]-prev.a[i])+Math.abs(a[i+1]-prev.a[i+1])+Math.abs(a[i+2]-prev.a[i+2]);if(d>th*3)ch++}
-    for(let i=0;i<g.length;i+=4){const d=Math.abs(g[i]-prev.g[i])+Math.abs(g[i+1]-prev.g[i+1])+Math.abs(g[i+2]-prev.g[i+2]);if(d>th*3)gch++}
-  }
-  prev={a:a.slice(),g:g.slice()};
-  const frac=ch/(a.length/8)*100, gfrac=gch/(g.length/4)*100;
-  $('mi').style.width=Math.min(100,frac*2.5)+'%';
-  const now=performance.now()/1000;
-  // disparo: movimiento en la puerta, no en toda la imagen
-  if(armed&&frac>=+$('sens').value&&gfrac<40)cross(now,false);
-  if(running)$('cur').textContent=fmt(now-tStart);
-  draw(frac>=+$('sens').value);
-  $('st').dataset.fps=fps|0;
-  if(armed)$('st').innerHTML=(running?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · '+(fps|0)+' fps';
-  else $('st').textContent='Cámara lista · '+(fps|0)+' fps';
+  // ROI a resolución casi nativa (máx. 420 px de lado) para no perder drones de pocos píxeles
+  const rw=roi.w*vw,rh=roi.h*vh,k=Math.min(1,420/Math.max(rw,rh));
+  const sw=Math.max(8,Math.round(rw*k)),sh=Math.max(8,Math.round(rh*k));
+  if(work.width!==sw||work.height!==sh){work.width=sw;work.height=sh;prev=null}
+  wctx.drawImage(v,roi.x*vw,roi.y*vh,rw,rh,0,0,sw,sh);
+  const a=wctx.getImageData(0,0,sw,sh).data;
+  gctx.drawImage(v,0,0,vw,vh,0,0,64,36);
+  const g=gctx.getImageData(0,0,64,36).data;
+  // fotograma al búfer de capturas
+  const b=captureBox(vw,vh);capBox=b;grabTo(ring[ringI],b);const curC=ring[ringI];ringI=(ringI+1)%RING;
+  const th=+$('pix').value*3;let ch=0,gch=0;
+  if(prev&&prev.length===a.length){for(let i=0;i<a.length;i+=4){if(Math.abs(a[i]-prev[i])+Math.abs(a[i+1]-prev[i+1])+Math.abs(a[i+2]-prev[i+2])>th)ch++}}
+  if(prevG){for(let i=0;i<g.length;i+=4){if(Math.abs(g[i]-prevG[i])+Math.abs(g[i+1]-prevG[i+1])+Math.abs(g[i+2]-prevG[i+2])>th)gch++}}
+  prev=a;prevG=g;
+  const frac=ch/(a.length/4)*100,gfrac=gch/(g.length/4)*100,sens=+$('sens').value;
+  peak=Math.max(frac,peak*0.92);
+  $('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(peak)+'%';
+  // fotogramas posteriores de una captura en curso
+  if(pend){pend.frames.push(copyFrame(curC,b,'+'+(pend.frames.length-2)));if(pend.frames.length>=5){finishCapture(pend);pend=null}}
+  // calibración
+  if(calib){calib.max=Math.max(calib.max,frac);if(pn>calib.until){const s=Math.max(0.1,Math.ceil((calib.max*1.6+0.2)*10)/10);$('sens').value=Math.min(20,s);lsSet('cfg_sens',$('sens').value);labels();
+    $('bCal').textContent='Calibrar ruido';$('bCal').disabled=false;flashMsg('Ruido máx. '+calib.max.toFixed(2)+' % → sensibilidad '+(+$('sens').value).toFixed(1)+' %');calib=null}}
+  else if(armed&&frac>=sens&&gfrac<40)cross(ts,false,frac,curC);
+  if(running())$('cur').textContent=fmt((pn-crosses[crosses.length-1].t)/1000);
+  draw(frac>=sens);
+  if(!msgUntil||pn>msgUntil)$('st').innerHTML=(armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(fps|0)+' fps · '+settingsTxt;
 }
-function cross(t,manual){
-  if(!manual&&t-tLastCross<+$('minLap').value)return;
-  if(!armed)return;
-  tLastCross=t;
+let msgUntil=0;function flashMsg(t){msgUntil=performance.now()+4000;$('st').innerHTML='<b>'+esc(t)+'</b>'}
+function cross(ts,manual,pct,curC){
+  if(!manual&&ts-tLastCross<+$('minLap').value*1000){if(ts-tLastCross>300)ignored++,$('ign').textContent='· '+ignored+' disparos ignorados por vuelta mínima';return}
+  tLastCross=ts;
   cam.classList.remove('flash');void cam.offsetWidth;cam.classList.add('flash');
-  if(!running){running=true;tStart=t;beep(880);say('Salida');armUI();return}
-  const lap=t-tStart;tStart=t;laps.push({t:lap,m:manual});
-  beep(1320);say(lap.toFixed(2).replace('.',' coma '));
+  const c={t:ts,m:manual,pct:+pct.toFixed(2),cap:null};
+  if(!manual&&$('capOn').checked&&curC&&capBox&&!pend){
+    c.cap=sid+'_'+Math.round(ts);
+    const frames=[];for(let i=RING-1;i>=1;i--){const src=ring[(ringI-1-i+RING*2)%RING];frames.push(copyFrame(src,capBox,'-'+i))}
+    frames.push(copyFrame(curC,capBox,'0'));pend={id:c.cap,sid,t:ts,pct:c.pct,frames};
+  }
+  crosses.push(c);
+  if(crosses.length===1){sound('start');say('Salida')}
+  else{const laps=lapList(),lap=laps[laps.length-1],best=Math.min(...laps.map(l=>l.t));
+    sound(laps.length>1&&lap.t===best&&$('bestSnd').checked?'best':'pass');say(lap.t.toFixed(2).replace('.',' coma '))}
   renderLaps();
 }
-function beep(f){if(!$('beep').checked||!ac)return;const o=ac.createOscillator(),gn=ac.createGain();
-  o.frequency.value=f;gn.gain.setValueAtTime(.25,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.18);
-  o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}
+// ---------- sonidos ----------
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function tone(f,start,dur,type,vol,f2){const o=ac.createOscillator(),gn=ac.createGain(),t0=ac.currentTime+start;
+  o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+  gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(vol,t0+0.005);gn.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(gn).connect(ac.destination);o.start(t0);o.stop(t0+dur+0.02)}
+function sound(kind){
+  if(!$('beep').checked)return;audio();if(!ac)return;const V=+$('vol').value,s=$('snd').value;
+  if(kind==='best'){[1047,1319,1568,2093].forEach((f,i)=>tone(f,i*0.08,0.14,'triangle',V*0.8));return}
+  if(kind==='start'){tone(660,0,0.15,'sine',V*0.7);tone(990,0.17,0.2,'sine',V*0.7);return}
+  if(s==='click')tone(1800,0,0.05,'sine',V*0.5);
+  else if(s==='beep')tone(1320,0,0.18,'sine',V*0.8);
+  else if(s==='double'){tone(1400,0,0.12,'square',V*0.45);tone(1900,0.14,0.16,'square',V*0.45)}
+  else if(s==='siren')tone(900,0,0.35,'sawtooth',V*0.35,2400);
+}
+$('bTest').onclick=()=>{const b=$('beep').checked;$('beep').checked=true;sound('pass');$('beep').checked=b};
 function say(txt){if(!$('voice').checked||!window.speechSynthesis)return;speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.15;speechSynthesis.speak(u)}
+  const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.15;u.volume=Math.min(1,+$('vol').value+0.2);speechSynthesis.speak(u)}
 function draw(hot){
   const W=ov.width=cam.clientWidth*devicePixelRatio,H=ov.height=cam.clientHeight*devicePixelRatio;
-  const r=videoRect(),k=devicePixelRatio;
-  ctx.clearRect(0,0,W,H);
-  ctx.lineWidth=3*k;ctx.strokeStyle=hot?'#ff6f59':'#3dffa8';
-  ctx.fillStyle=hot?'rgba(255,111,89,.18)':'rgba(61,255,168,.08)';
+  const r=videoRect(),k=devicePixelRatio;ctx.clearRect(0,0,W,H);
+  ctx.lineWidth=3*k;ctx.strokeStyle=hot?'#ff6f59':'#3dffa8';ctx.fillStyle=hot?'rgba(255,111,89,.18)':'rgba(61,255,168,.08)';
   const x=(r.x+roi.x*r.w)*k,y=(r.y+roi.y*r.h)*k,w=roi.w*r.w*k,h=roi.h*r.h*k;
   ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
   ctx.font=(13*k)+'px system-ui';ctx.fillStyle='#fff';ctx.fillText('PUERTA',x+6*k,y+16*k);
 }
-function stats(l){if(!l.length)return null;const ts=l.map(x=>x.t);const best=Math.min(...ts);
-  return{best,avg:ts.reduce((a,b)=>a+b,0)/ts.length,n:ts.length,total:ts.reduce((a,b)=>a+b,0)}}
-function renderLaps(){
-  const s=stats(laps);
+// ---------- vueltas ----------
+function lapList(){const l=[];for(let i=1;i<crosses.length;i++)l.push({t:(crosses[i].t-crosses[i-1].t)/1000,c:crosses[i],i});return l}
+function stats(ts){if(!ts.length)return null;const best=Math.min(...ts),tot=ts.reduce((a,b)=>a+b,0);return{best,avg:tot/ts.length,n:ts.length,total:tot}}
+const thumbs=new Map();
+async function thumb(id){if(!id)return'';if(thumbs.has(id))return thumbs.get(id);const c=await capGet(id);if(!c)return'';const u=URL.createObjectURL(c.frames[2]||c.frames[0]);thumbs.set(id,u);return u}
+let renderSeq=0;
+async function renderLaps(){
+  const seq=++renderSeq,laps=lapList(),s=stats(laps.map(l=>l.t));
   $('last').textContent=laps.length?fmt(laps[laps.length-1].t):'–';
   $('best').textContent=s?fmt(s.best):'–';
-  $('bUndo').disabled=!laps.length;$('bSave').disabled=!laps.length;
-  if(!running)$('cur').textContent='0.00';
-  $('laps').innerHTML=!laps.length?'<div class="empty">Sin vueltas todavía.</div>':
-   '<table><thead><tr><th>Vuelta</th><th>Tiempo</th><th>Δ mejor</th></tr></thead><tbody>'+
-   laps.map((l,i)=>`<tr class="${l.t===s.best?'best':''}"><td>${i+1}${l.m?' (manual)':''}</td><td>${fmt(l.t)}</td><td>${l.t===s.best?'—':'+'+(l.t-s.best).toFixed(2)}</td></tr>`).reverse().join('')+
-   `</tbody></table><div class="empty">Media ${fmt(s.avg)} · Total ${fmt(s.total)} · ${s.n} vueltas</div>`;
+  $('bUndo').disabled=!crosses.length;$('bSave').disabled=!laps.length;
+  if(!running())$('cur').textContent='0.00';
+  if(!crosses.length){$('laps').innerHTML='<div class="empty">Sin pases todavía.</div>';return}
+  const rows=[];
+  for(const l of laps.slice().reverse())rows.push({lab:'Vuelta '+l.i+(l.c.m?' <span class="tag">manual</span>':''),t:fmt(l.t),d:l.t===s.best?'—':'+'+(l.t-s.best).toFixed(2),pct:l.c.m?'':l.c.pct+' %',cap:l.c.cap,best:l.t===s.best&&laps.length>1});
+  const c0=crosses[0];rows.push({lab:'Salida',t:'',d:'',pct:c0.m?'':c0.pct+' %',cap:c0.cap,best:false});
+  const imgs=await Promise.all(rows.map(r=>thumb(r.cap)));if(seq!==renderSeq)return;
+  $('laps').innerHTML='<table><thead><tr><th>Pase</th><th></th><th>Tiempo</th><th>Δ mejor</th><th>Mov.</th></tr></thead><tbody>'+
+   rows.map((r,i)=>`<tr class="${r.best?'best':''}"><td>${r.lab}</td><td>${imgs[i]?`<img src="${imgs[i]}" data-cap="${esc(r.cap)}" alt="Captura">`:''}</td><td>${r.t}</td><td>${r.d}</td><td class="tag">${r.pct}</td></tr>`).join('')+
+   '</tbody></table>'+(s?`<div class="empty">Media ${fmt(s.avg)} · Total ${fmt(s.total)} · ${s.n} vueltas</div>`:'');
 }
+$('laps').addEventListener('click',e=>{const im=e.target.closest('img[data-cap]');if(im)openView(crosses.filter(c=>c.cap).map(c=>c.cap),im.dataset.cap,true)});
+// ---------- visor de capturas ----------
+let vList=[],vIdx=0,vFrame=2,vLive=false,vUrls=[];
+async function openView(list,id,live){vList=list;vIdx=Math.max(0,list.indexOf(id));vLive=live;vFrame=2;$('view').classList.add('on');await showView()}
+async function showView(){
+  vUrls.forEach(u=>URL.revokeObjectURL(u));vUrls=[];
+  const id=vList[vIdx],c=id&&await capGet(id);
+  if(!c){$('vInfo').textContent='Captura no disponible';$('vImg').removeAttribute('src');$('vStrip').innerHTML='';return}
+  vUrls=c.frames.map(b=>URL.createObjectURL(b));
+  const ci=crosses.findIndex(x=>x.cap===id);
+  let lab='Pase';if(vLive&&ci>=0){lab=ci===0?'Salida':'Vuelta '+ci+' · '+fmt((crosses[ci].t-crosses[ci-1].t)/1000)+' s'}
+  $('vInfo').textContent=lab+' · movimiento '+c.pct+' % · '+new Date(Date.now()-(performance.now()-c.t)).toLocaleTimeString('es-ES')+' · '+(vIdx+1)+'/'+vList.length;
+  $('vStrip').innerHTML=vUrls.map((u,i)=>`<img src="${u}" data-f="${i}" class="${i===vFrame?'sel':''}" alt="Fotograma ${i-2}">`).join('');
+  $('vImg').src=vUrls[Math.min(vFrame,vUrls.length-1)];
+  $('vPrev').disabled=vIdx<=0;$('vNext').disabled=vIdx>=vList.length-1;$('vDel').style.display=vLive&&ci>=0?'':'none';
+}
+$('vStrip').addEventListener('click',e=>{const im=e.target.closest('img[data-f]');if(!im)return;vFrame=+im.dataset.f;$('vImg').src=vUrls[vFrame];[...$('vStrip').children].forEach((x,i)=>x.classList.toggle('sel',i===vFrame))});
+$('vPrev').onclick=()=>{if(vIdx>0){vIdx--;showView()}};
+$('vNext').onclick=()=>{if(vIdx<vList.length-1){vIdx++;showView()}};
+$('vClose').onclick=()=>{$('view').classList.remove('on')};
+document.addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key==='Escape')$('vClose').onclick();if(e.key==='ArrowLeft')$('vPrev').onclick();if(e.key==='ArrowRight')$('vNext').onclick()});
+$('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor quedan fusionadas en una
+  const id=vList[vIdx],ci=crosses.findIndex(x=>x.cap===id);if(ci<0)return;
+  crosses.splice(ci,1);capDel(id);thumbs.delete(id);vList.splice(vIdx,1);
+  if(ci===crosses.length&&crosses.length)tLastCross=crosses[crosses.length-1].t;
+  renderLaps();usage();if(!vList.length)$('vClose').onclick();else{vIdx=Math.min(vIdx,vList.length-1);showView()}
+};
+// ---------- historial ----------
 $('bSave').onclick=()=>{
-  if(!laps.length)return;
-  hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',laps:laps.map(l=>+l.t.toFixed(3))});
-  hist=hist.slice(0,100);save('hist',hist);renderHist();
+  const laps=lapList();if(!laps.length)return;
+  hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid,laps:laps.map(l=>+l.t.toFixed(3))});
+  hist=hist.slice(0,200);save('hist',hist);renderHist();
   $('bSave').textContent='Guardada ✓';setTimeout(()=>$('bSave').textContent='Guardar sesión',1500);
 };
 function renderHist(){
   $('hist').innerHTML=!hist.length?'<div class="empty">Aún no has guardado sesiones.</div>':
    '<table><thead><tr><th>Fecha</th><th>Piloto</th><th>Vueltas</th><th>Mejor</th><th>Media</th><th></th></tr></thead><tbody>'+
-   hist.map((h,i)=>{const s=stats(h.laps.map(t=>({t})));const d=new Date(h.d);
-    return `<tr><td>${d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(h.p)}</td><td>${s.n}</td><td>${fmt(s.best)}</td><td>${fmt(s.avg)}</td><td><button data-del="${i}" style="min-height:32px;padding:0 10px">✕</button></td></tr>`}).join('')+'</tbody></table>';
+   hist.map((h,i)=>{const s=stats(h.laps);const d=new Date(h.d);
+    return `<tr><td>${d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(h.p)}</td><td>${s.n}</td><td>${fmt(s.best)}</td><td>${fmt(s.avg)}</td><td>${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button> `:''}<button class="sm" data-del="${i}">✕</button></td></tr>`}).join('')+'</tbody></table>';
 }
 let pendingDel=null;
-$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;
-  if(pendingDel===i){hist.splice(i,1);save('hist',hist);pendingDel=null;renderHist()}
-  else{pendingDel=i;b.textContent='¿Borrar?';setTimeout(()=>{if(pendingDel===i){pendingDel=null;renderHist()}},2500)}});
+$('hist').addEventListener('click',async e=>{
+  const cb=e.target.closest('[data-caps]');
+  if(cb){const caps=(await capBySid(cb.dataset.caps)).sort((a,b)=>a.t-b.t);if(!caps.length){cb.textContent='Sin capturas';return}openView(caps.map(c=>c.id),caps[0].id,false);return}
+  const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;
+  if(pendingDel===i){const h=hist.splice(i,1)[0];save('hist',hist);pendingDel=null;if(h.sid)(await capBySid(h.sid)).forEach(c=>capDel(c.id));renderHist();usage()}
+  else{pendingDel=i;b.textContent='¿Borrar sesión y capturas?';setTimeout(()=>{if(pendingDel===i){pendingDel=null;renderHist()}},3000)}});
+let clearArm=false;
+$('bClear').onclick=async()=>{
+  if(!clearArm){clearArm=true;$('bClear').textContent='Pulsa otra vez para borrar todas las capturas';$('bClear').classList.add('stop');setTimeout(()=>{clearArm=false;$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop')},3000);return}
+  clearArm=false;await capClear();thumbs.clear();crosses.forEach(c=>c.cap=null);$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop');renderLaps();usage();
+};
 $('bCsv').onclick=()=>{
   const rows=[['fecha','piloto','vuelta','tiempo_s']];
   hist.forEach(h=>h.laps.forEach((t,i)=>rows.push([h.d,h.p,i+1,t])));
-  laps.forEach((l,i)=>rows.push(['(sin guardar)',$('pilot').value||'',i+1,l.t.toFixed(3)]));
+  lapList().forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
   const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download='vueltas-fpv.csv';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vueltas-fpv.csv';a.click();
 };
+// ---------- pantalla completa ----------
+// Android/escritorio: Fullscreen API. Si sales de ella (o el sistema la quita), el siguiente toque vuelve a entrar.
+// iPhone no permite pantalla completa en webs: se usa como app desde la pantalla de inicio (manifest).
+const standalone=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches||navigator.standalone;
+const fsOk=document.fullscreenEnabled&&!standalone;
+let fsWant=lsGet('cfg_fs')==='1';
+if(fsOk)$('bFs').hidden=false;
+else if(!standalone&&/iPhone|iPod/.test(navigator.userAgent))$('iosTip').hidden=false;
+const goFs=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
+$('bFs').onclick=()=>{if(document.fullscreenElement){fsWant=false;document.exitFullscreen().catch(()=>{})}else{fsWant=true;goFs()}lsSet('cfg_fs',fsWant?'1':'0')};
+document.addEventListener('fullscreenchange',()=>{$('bFs').textContent=document.fullscreenElement?'✕ Salir':'⛶ Pantalla completa'});
+document.addEventListener('pointerup',e=>{if(fsOk&&fsWant&&!document.fullscreenElement&&!e.target.closest('#bFs'))goFs()});
 document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}});
+if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)listCams();
 renderLaps();renderHist();armUI();
 }
 </script>
