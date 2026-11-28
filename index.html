@@ -258,7 +258,7 @@ function rel(e){const r=videoRect();const b=cam.getBoundingClientRect();
 cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;drag=rel(e);cam.setPointerCapture(e.pointerId)});
 cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
-cam.addEventListener('pointerup',()=>{drag=null;if(roi.w<.01||roi.h<.01)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
+cam.addEventListener('pointerup',()=>{if(!drag)return;drag=null;if(roi.w<.01||roi.h<.01)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
 function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('--ar',(v.videoWidth/v.videoHeight).toFixed(4))}
 v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();prev=null;prevG=null});
 function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
@@ -494,9 +494,20 @@ $('bCsv').onclick=()=>{
 // Si la cámara está encendida y su sitio sale de pantalla, se queda en miniatura en una esquina (con OSD y puerta).
 const camWrap=$('camWrap');let camVisible=true;
 function setMini(){const on=!!stream&&!camVisible;if(on===cam.classList.contains('mini'))return;
-  if(on)camWrap.style.minHeight=camWrap.offsetHeight+'px';cam.classList.toggle('mini',on);if(!on)camWrap.style.minHeight=''}
+  if(on)camWrap.style.minHeight=camWrap.offsetHeight+'px';cam.classList.toggle('mini',on);if(!on)camWrap.style.minHeight='';placeMini()}
 new IntersectionObserver(es=>{camVisible=es[0].isIntersecting;setMini()},{threshold:0.25}).observe(camWrap);
-cam.addEventListener('click',()=>{if(cam.classList.contains('mini'))camWrap.scrollIntoView({behavior:'smooth',block:'start'})});
+// arrastrar la miniatura con el dedo; un toque sin mover vuelve arriba
+let mDrag=null,mMoved=false,mPos=load('miniPos',null);
+function placeMini(){if(!cam.classList.contains('mini')||!mPos){cam.style.left=cam.style.top='';cam.style.right=cam.style.bottom='';return}
+  const w=cam.offsetWidth,h=cam.offsetHeight,x=Math.max(4,Math.min(innerWidth-w-4,mPos.x*innerWidth)),y=Math.max(4,Math.min(innerHeight-h-4,mPos.y*innerHeight));
+  cam.style.left=x+'px';cam.style.top=y+'px';cam.style.right='auto';cam.style.bottom='auto'}
+cam.addEventListener('pointerdown',e=>{if(!cam.classList.contains('mini'))return;const r=cam.getBoundingClientRect();
+  mDrag={dx:e.clientX-r.left,dy:e.clientY-r.top,x0:e.clientX,y0:e.clientY};mMoved=false;cam.setPointerCapture(e.pointerId)});
+cam.addEventListener('pointermove',e=>{if(!mDrag)return;if(Math.hypot(e.clientX-mDrag.x0,e.clientY-mDrag.y0)>8)mMoved=true;if(!mMoved)return;
+  mPos={x:(e.clientX-mDrag.dx)/innerWidth,y:(e.clientY-mDrag.dy)/innerHeight};placeMini()});
+cam.addEventListener('pointerup',()=>{if(mDrag&&mMoved)save('miniPos',mPos);mDrag=null});
+cam.addEventListener('click',()=>{if(cam.classList.contains('mini')&&!mMoved)camWrap.scrollIntoView({behavior:'smooth',block:'start'});mMoved=false});
+addEventListener('resize',placeMini);
 setInterval(setMini,500);
 // ---------- pantalla completa ----------
 // Android/escritorio: Fullscreen API. Si sales de ella (o el sistema la quita), el siguiente toque vuelve a entrar.
