@@ -213,6 +213,8 @@ async function startCam(){
     stream=await navigator.mediaDevices.getUserMedia(constraints());
     clearTimeout(slow);
     v.srcObject=stream;await v.play();
+    // Si el navegador o el sistema corta la cámara (aviso de "cámara en uso", otra app, bloqueo de pantalla…), lo detectamos
+    stream.getVideoTracks().forEach(tr=>tr.addEventListener('ended',camLostHandler));
     const s=stream.getVideoTracks()[0].getSettings();settingsTxt=(s.width||'?')+'×'+(s.height||'?')+' @'+Math.round(s.frameRate||0);
     $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
     $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;
@@ -222,9 +224,16 @@ async function startCam(){
   }catch(e){clearTimeout(slow);stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra esa cámara',NotReadableError:'la cámara la está usando otra app',OverconstrainedError:'esa cámara no admite esta calidad, prueba otra'};
     $('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(m[e.name]||e.name||e)+'</span>';}
 }
+let camLost=false;
+function camLostHandler(){if(!stream)return;const wasArmed=armed;stopCam();camLost=true;
+  $('hint').style.display='';$('hint').textContent='Cámara desactivada · toca aquí para reactivarla';
+  msgUntil=performance.now()+600000;$('st').innerHTML='<span style="color:var(--warn)">El navegador ha cortado la cámara'+(wasArmed?' (carrera parada; las vueltas siguen guardadas)':'')+'. Pulsa Activar cámara o toca la imagen.</span>';
+  if(cam.classList.contains('mini'))setMini&&setMini()}
+cam.addEventListener('click',()=>{if(!stream&&camLost){camLost=false;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none';msgUntil=0;startCam()}});
+setInterval(()=>{if(stream&&!stream.active)camLostHandler()},1000);
 function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;armed=false;
   $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);armUI();wakeLock?.release?.();}
-$('bCam').onclick=()=>stream?stopCam():startCam();
+$('bCam').onclick=()=>{if(stream)stopCam();else{if(camLost){camLost=false;msgUntil=0;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
 const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;startCam()}};
 $('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
 
