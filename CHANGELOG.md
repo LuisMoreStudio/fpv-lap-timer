@@ -3,7 +3,7 @@
 Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.MENOR.PARCHE).
 - **MENOR** (0.x.0): funciones nuevas.
 - **PARCHE** (0.0.x): arreglos y ajustes.
-Cada versión tiene su etiqueta en Git (`vX.Y.Z`) y se ve en la app (cabecera y "Novedades").
+Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
 ## 0.9.0 · 28 nov 2026
 - Versionado de la app: número de versión en la cabecera, sección "Novedades" y este changelog.
