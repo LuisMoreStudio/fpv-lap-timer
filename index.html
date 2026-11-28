@@ -123,6 +123,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 $('bCam').onclick=async()=>{
   if(stream){stopCam();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').innerHTML='<span style="color:var(--warn)">Este navegador no da acceso a la cámara. Ábrela en Chrome o Safari.</span>';return}
+  $('st').textContent='Pidiendo permiso de cámara…';
+  const slow=setTimeout(()=>{if(!stream)$('st').innerHTML='<span style="color:var(--warn)">El navegador no responde al permiso. Revisa el icono de cámara en la barra de direcciones o los permisos de cámara del sistema.</span>'},6000);
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
     v.srcObject=stream;await v.play();
@@ -131,7 +134,9 @@ $('bCam').onclick=async()=>{
     try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
     loop();
-  }catch(e){$('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(e.name||e)+'</span>';}
+    clearTimeout(slow);
+  }catch(e){clearTimeout(slow);stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra ninguna cámara',NotReadableError:'la cámara la está usando otra app'};
+    $('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(m[e.name]||e.name||e)+'</span>';}
 };
 function stopCam(){stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;armed=false;running=false;
   $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');$('bArm').disabled=true;$('bMan').disabled=true;armUI();wakeLock?.release?.();}
