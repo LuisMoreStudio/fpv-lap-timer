@@ -27,7 +27,7 @@ h1{font-size:18px;margin:0;font-weight:700;flex:none}
 .st b{color:var(--acc)}
 .cam{--ar:1.7778;position:relative;background:#000;aspect-ratio:var(--ar);width:min(100%,calc(78vh * var(--ar)));margin:0 auto;overflow:hidden;touch-action:none}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.cam .hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.cam .hint{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 .flash{animation:fl .35s}
 @keyframes fl{from{box-shadow:inset 0 0 0 6px var(--acc)}to{box-shadow:inset 0 0 0 0 transparent}}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
@@ -371,7 +371,7 @@ function osd(r,k){
   // abajo izquierda: mejor y última
   const by=Y+H-pad-u*2.6;
   txt('BEST '+(best?fmt(best)+' L'+bi:'--.--'),X+pad,by,'left',1,'#3dffa8');
-  if(last!==null){const d=last-best;txt('LAST '+fmt(last)+(n>1&&d>0?' +'+d.toFixed(2):n>1?' PB':''),X+pad,by+u*1.3,'left',1,d>0?'#ffb3a6':'#3dffa8')}
+  if(last!==null){const d=last-best;txt('LAST '+fmt(last)+(n>1&&d>=0.005?' +'+d.toFixed(2):n>1?' PB':''),X+pad,by+u*1.3,'left',1,d>0?'#ffb3a6':'#3dffa8')}
   else txt('LAST --.--',X+pad,by+u*1.3,'left',1);
   // abajo derecha: media, total, fps
   const s=stats(ts);
@@ -393,7 +393,7 @@ async function renderLaps(){
   if(!running())$('cur').textContent='0.00';
   if(!crosses.length){$('laps').innerHTML='<div class="empty">Sin pases todavía.</div>';return}
   const rows=[];
-  for(const l of laps.slice().reverse())rows.push({lab:'Vuelta '+l.i+(l.c.m?' <span class="tag">manual</span>':''),t:fmt(l.t),d:l.t===s.best?'—':'+'+(l.t-s.best).toFixed(2),pct:l.c.m?'':l.c.pct+' %',cap:l.c.cap,best:l.t===s.best&&laps.length>1});
+  for(const l of laps.slice().reverse())rows.push({lab:'Vuelta '+l.i+(l.c.m?' <span class="tag">manual</span>':''),t:fmt(l.t),d:l.t-s.best<0.005?'—':'+'+(l.t-s.best).toFixed(2),pct:l.c.m?'':l.c.pct+' %',cap:l.c.cap,best:l.t===s.best&&laps.length>1});
   const c0=crosses[0];rows.push({lab:'Salida',t:'',d:'',pct:c0.m?'':c0.pct+' %',cap:c0.cap,best:false});
   const imgs=await Promise.all(rows.map(r=>thumb(r.cap)));if(seq!==renderSeq)return;
   $('laps').innerHTML='<table><thead><tr><th>Pase</th><th></th><th>Tiempo</th><th>Δ mejor</th><th>Mov.</th></tr></thead><tbody>'+
@@ -472,6 +472,7 @@ $('bFs').onclick=()=>{if(document.fullscreenElement){fsWant=false;document.exitF
 document.addEventListener('fullscreenchange',()=>{$('bFs').textContent=document.fullscreenElement?'✕ Salir':'⛶ Pantalla completa'});
 document.addEventListener('pointerup',e=>{if(fsOk&&fsWant&&!document.fullscreenElement&&!e.target.closest('#bFs'))goFs()});
 document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}});
+if(lsGet('roi'))$('hint').style.display='none';
 if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)listCams();
 renderLaps();renderHist();armUI();
 }
