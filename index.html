@@ -118,6 +118,7 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
     <label>Volumen <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.6"><span class="row" style="justify-content:space-between"><span id="volV"></span><button class="sm" id="bTest" type="button">Probar</button></span></label>
     <label class="chk"><input type="checkbox" id="bestSnd" checked> Sonido especial en mejor vuelta</label>
     <label class="chk"><input type="checkbox" id="voice" checked> Cantar tiempo en voz</label>
+    <label class="chk full"><input type="checkbox" id="osd" checked> OSD sobre la cámara (vuelta, crono, mejor, última)</label>
     <label class="chk full"><input type="checkbox" id="capOn" checked> Guardar capturas de cada pase (5 fotogramas)</label>
   </div>
 </section>
@@ -161,7 +162,7 @@ let crosses=[],sid=null,fps=0,fCount=0,fT=0,wakeLock=null,ac=null,ignored=0,tLas
 let hist=load('hist',[]);
 // ---------- ajustes recordados ----------
 ['sens','minLap','pix','pilot','snd','vol','qual'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});
-['voice','beep','bestSnd','capOn'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>lsSet('cfg_'+k,$(k).checked?'1':'0'))});
+['voice','beep','bestSnd','capOn','osd'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>lsSet('cfg_'+k,$(k).checked?'1':'0'))});
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,val){try{localStorage.setItem(k,val)}catch(e){}}
 function load(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d}catch(e){return d}}
@@ -350,6 +351,33 @@ function draw(hot){
   const x=(r.x+roi.x*r.w)*k,y=(r.y+roi.y*r.h)*k,w=roi.w*r.w*k,h=roi.h*r.h*k;
   ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
   ctx.font=(13*k)+'px system-ui';ctx.fillStyle='#fff';ctx.fillText('PUERTA',x+6*k,y+16*k);
+  if($('osd').checked)osd(r,k);
+}
+// ---------- OSD estilo Betaflight sobre la imagen ----------
+function osd(r,k){
+  const X=r.x*k,Y=r.y*k,W=r.w*k,H=r.h*k,u=Math.max(11*k,Math.min(W,H)/22),pad=u*0.7;
+  const txt=(t,x,y,al,sz,col)=>{ctx.font='700 '+Math.round(u*(sz||1))+'px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';ctx.textAlign=al;ctx.textBaseline='top';
+    ctx.lineJoin='round';ctx.lineWidth=Math.max(2,u*0.22);ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(t,x,y);ctx.fillStyle=col||'#fff';ctx.fillText(t,x,y)};
+  const laps=lapList(),n=laps.length,ts=laps.map(l=>l.t),best=n?Math.min(...ts):null,bi=n?ts.indexOf(best)+1:0,last=n?ts[n-1]:null;
+  const now=performance.now(),cur=running()?(now-crosses[crosses.length-1].t)/1000:0;
+  // arriba izquierda: vuelta en curso
+  txt('LAP '+(running()?n+1:0),X+pad,Y+pad,'left',1.3);
+  txt(($('pilot').value||'').toUpperCase().slice(0,16),X+pad,Y+pad+u*1.5,'left',0.8,'#cfe');
+  // arriba derecha: crono de la vuelta en curso, grande; en rojo si va peor que la mejor
+  txt(fmt(cur),X+W-pad,Y+pad,'right',1.9,best&&cur>best?'#ff6f59':'#3dffa8');
+  // arriba centro: estado
+  const st=!armed?'DISARMED':!running()?'READY':'';
+  if(st&&(st!=='DISARMED'||Math.floor(now/600)%2===0))txt(st,X+W/2,Y+pad,'center',1,st==='READY'?'#ffd84d':'#fff');
+  // abajo izquierda: mejor y última
+  const by=Y+H-pad-u*2.6;
+  txt('BEST '+(best?fmt(best)+' L'+bi:'--.--'),X+pad,by,'left',1,'#3dffa8');
+  if(last!==null){const d=last-best;txt('LAST '+fmt(last)+(n>1&&d>0?' +'+d.toFixed(2):n>1?' PB':''),X+pad,by+u*1.3,'left',1,d>0?'#ffb3a6':'#3dffa8')}
+  else txt('LAST --.--',X+pad,by+u*1.3,'left',1);
+  // abajo derecha: media, total, fps
+  const s=stats(ts);
+  txt('AVG '+(s?fmt(s.avg):'--.--'),X+W-pad,by,'right',0.9);
+  txt((fps|0)+'FPS  '+peak.toFixed(1)+'%',X+W-pad,by+u*1.3,'right',0.9,fps&&fps<45?'#ffb3a6':'#fff');
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
 }
 // ---------- vueltas ----------
 function lapList(){const l=[];for(let i=1;i<crosses.length;i++)l.push({t:(crosses[i].t-crosses[i-1].t)/1000,c:crosses[i],i});return l}
