@@ -129,7 +129,7 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 <section>
   <h2>Sesión actual <span class="tag" id="ign"></span></h2>
   <div id="laps"></div>
-  <div class="ctl"><button id="bSave" disabled>Guardar sesión</button><button id="bCsv">Exportar CSV</button></div>
+  <div class="ctl"><button id="bSave" disabled>Guardar sesión</button><button id="bCsv">Exportar CSV</button><button id="bPdf" disabled>Descargar PDF</button></div>
   <h2>Historial</h2>
   <div id="hist"></div>
   <h2>Capturas guardadas <span class="tag" id="usage"></span></h2>
@@ -421,7 +421,7 @@ async function renderLaps(){
   const seq=++renderSeq,laps=lapList(),s=stats(laps.map(l=>l.t));
   $('last').textContent=laps.length?fmt(laps[laps.length-1].t):'–';
   $('best').textContent=s?fmt(s.best):'–';
-  $('bUndo').disabled=!crosses.length;$('bSave').disabled=!laps.length;
+  $('bUndo').disabled=!crosses.length;$('bSave').disabled=!laps.length;$('bPdf').disabled=!crosses.length;
   if(!running())$('cur').textContent='0.00';
   if(!crosses.length){$('laps').innerHTML='<div class="empty">Sin pases todavía.</div>';return}
   const rows=[];
@@ -462,7 +462,7 @@ $('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor q
 // ---------- historial ----------
 $('bSave').onclick=()=>{
   const laps=lapList();if(!laps.length)return;
-  hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid,laps:laps.map(l=>+l.t.toFixed(3))});
+  hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid,laps:laps.map(l=>+l.t.toFixed(3)),cx:crosses.map(c=>({t:Math.round(c.t),m:c.m,pct:c.pct,cap:c.cap}))});
   hist=hist.slice(0,200);save('hist',hist);renderHist();
   $('bSave').textContent='Guardada ✓';setTimeout(()=>$('bSave').textContent='Guardar sesión',1500);
 };
@@ -470,10 +470,11 @@ function renderHist(){
   $('hist').innerHTML=!hist.length?'<div class="empty">Aún no has guardado sesiones.</div>':
    '<table><thead><tr><th>Fecha</th><th>Piloto</th><th>Vueltas</th><th>Mejor</th><th>Media</th><th></th></tr></thead><tbody>'+
    hist.map((h,i)=>{const s=stats(h.laps);const d=new Date(h.d);
-    return `<tr><td>${d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(h.p)}</td><td>${s.n}</td><td>${fmt(s.best)}</td><td>${fmt(s.avg)}</td><td>${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button> `:''}<button class="sm" data-del="${i}">✕</button></td></tr>`}).join('')+'</tbody></table>';
+    return `<tr><td>${d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(h.p)}</td><td>${s.n}</td><td>${fmt(s.best)}</td><td>${fmt(s.avg)}</td><td>${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button> `:''}<button class="sm" data-pdf="${i}">PDF</button> <button class="sm" data-del="${i}">✕</button></td></tr>`}).join('')+'</tbody></table>';
 }
 let pendingDel=null;
 $('hist').addEventListener('click',async e=>{
+  const pb=e.target.closest('[data-pdf]');if(pb){const h=hist[+pb.dataset.pdf];pdfFromHist(h,pb);return}
   const cb=e.target.closest('[data-caps]');
   if(cb){const caps=(await capBySid(cb.dataset.caps)).sort((a,b)=>a.t-b.t);if(!caps.length){cb.textContent='Sin capturas';return}openView(caps.map(c=>c.id),caps[0].id,false);return}
   const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;
@@ -518,10 +519,72 @@ cam.addEventListener('pointerup',ptrEnd);cam.addEventListener('pointercancel',pt
 cam.addEventListener('click',()=>{if(cam.classList.contains('mini')&&!mMoved)camWrap.scrollIntoView({behavior:'smooth',block:'start'});mMoved=false});
 addEventListener('resize',()=>{applyW();placeMini()});
 setInterval(setMini,500);
+// ---------- informe PDF (se genera en el propio móvil con jsPDF) ----------
+let pdfLib=null;
+function loadPdfLib(){if(window.jspdf)return Promise.resolve();if(!pdfLib)pdfLib=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=res;sc.onerror=()=>{pdfLib=null;rej(new Error('sin conexión'))};document.head.appendChild(sc)});return pdfLib}
+const blobURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function buildPdf(info,cx,btn){
+  const old=btn.textContent;btn.disabled=true;btn.textContent='Generando PDF…';
+  try{
+    await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+    const W=210,M=14;let y=M;
+    const laps=[];for(let i=1;i<cx.length;i++)laps.push({i,t:(cx[i].t-cx[i-1].t)/1000,c:cx[i]});
+    const ts=laps.map(l=>l.t),st=ts.length?stats(ts):null;
+    const newPage=()=>{doc.addPage();y=M};
+    // cabecera
+    doc.setFillColor(11,15,14);doc.rect(0,0,W,30,'F');doc.setTextColor(61,255,168);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('FPV Lap Timer · Informe de carrera',M,13);
+    doc.setTextColor(230,240,236);doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text((info.pilot?'Piloto / dron: '+info.pilot+'   ·   ':'')+info.date.toLocaleString('es-ES')+'   ·   app v'+APP_VERSION,M,22);
+    y=40;doc.setTextColor(20,20,20);
+    // resumen
+    const box=(x,lab,val)=>{doc.setDrawColor(210);doc.roundedRect(x,y,42,18,2,2);doc.setFontSize(8);doc.setTextColor(110);doc.text(lab,x+3,y+6);doc.setFontSize(14);doc.setTextColor(20);doc.setFont('helvetica','bold');doc.text(val,x+3,y+14);doc.setFont('helvetica','normal')};
+    box(M,'Vueltas',String(laps.length));box(M+45,'Mejor vuelta',st?fmt(st.best)+' s':'–');box(M+90,'Media',st?fmt(st.avg)+' s':'–');box(M+135,'Tiempo total',st?fmt(st.total)+' s':'–');
+    y+=28;
+    // tabla de vueltas
+    doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('Vueltas',M,y);y+=6;doc.setFontSize(9);
+    const cols=[M,M+30,M+65,M+100,M+130];
+    const head=()=>{doc.setFont('helvetica','bold');doc.setTextColor(110);['Vuelta','Tiempo (s)','Dif. mejor','Movimiento','Tipo'].forEach((h,i)=>doc.text(h,cols[i],y));y+=2;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=5;doc.setFont('helvetica','normal')};
+    head();
+    if(!laps.length){doc.setTextColor(110);doc.text('Sin vueltas completas (solo la salida).',M,y);y+=6}
+    for(const l of laps){if(y>280){newPage();head()}
+      const best=st&&l.t-st.best<0.005;doc.setTextColor(best?0:20,best?140:20,best?80:20);if(best)doc.setFont('helvetica','bold');
+      doc.text(String(l.i),cols[0],y);doc.text(fmt(l.t),cols[1],y);doc.text(best?'MEJOR':'+'+(l.t-st.best).toFixed(2),cols[2],y);doc.text(l.c.m?'–':l.c.pct+' %',cols[3],y);doc.text(l.c.m?'manual':'cámara',cols[4],y);
+      doc.setFont('helvetica','normal');y+=5.5}
+    // capturas
+    const withCap=cx.map((c,i)=>({c,i})).filter(o=>o.c.cap);
+    if(withCap.length){
+      newPage();doc.setTextColor(20);doc.setFontSize(12);doc.setFont('helvetica','bold');doc.text('Capturas de cada pase (2 antes · disparo · 2 después)',M,y);y+=7;doc.setFont('helvetica','normal');
+      const fw=(W-2*M-4*2.5)/5;
+      for(let k=0;k<withCap.length;k++){
+        btn.textContent='PDF… '+(k+1)+'/'+withCap.length;
+        const {c,i}=withCap[k],cap=await capGet(c.cap);if(!cap)continue;
+        const urls=await Promise.all(cap.frames.map(blobURL));
+        const p=doc.getImageProperties(urls[0]),fh=fw*p.height/p.width;
+        if(y+fh+10>287)newPage();
+        const lab=i===0?'Salida':'Vuelta '+i+' · '+fmt((c.t-cx[i-1].t)/1000)+' s';
+        doc.setFontSize(9);doc.setTextColor(20);doc.setFont('helvetica','bold');doc.text(lab,M,y);doc.setFont('helvetica','normal');doc.setTextColor(110);doc.text('movimiento '+c.pct+' %',M+60,y);y+=2.5;
+        urls.forEach((u,j)=>{const x=M+j*(fw+2.5);doc.addImage(u,'JPEG',x,y,fw,fh);if(j===2){doc.setDrawColor(61,200,140);doc.setLineWidth(0.6);doc.rect(x,y,fw,fh);doc.setLineWidth(0.2)}});
+        y+=fh+7}
+    }
+    const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(140);doc.text('fpv-lap-timer · página '+i+' de '+n,W-M,293,{align:'right'})}
+    const d=info.date,pad=x=>String(x).padStart(2,'0');
+    doc.save('carrera-fpv-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.pdf');
+  }catch(e){flashMsg('No se pudo generar el PDF: '+(e.message||e))}
+  btn.disabled=false;btn.textContent=old;
+}
+$('bPdf').onclick=()=>{if(crosses.length)buildPdf({pilot:$('pilot').value||'',date:new Date(Date.now()-(performance.now()-crosses[0].t))},crosses,$('bPdf'))};
+async function pdfFromHist(h,btn){
+  let cx=h.cx;
+  if(!cx){ // sesiones guardadas antes de la v0.10: solo tiempos, capturas por orden
+    const caps=h.sid?(await capBySid(h.sid)).sort((a,b)=>a.t-b.t):[];let t=0;cx=[{t:0,m:false,pct:caps[0]?caps[0].pct:0,cap:caps[0]?caps[0].id:null}];
+    h.laps.forEach((l,i)=>{t+=l*1000;const c=caps[i+1];cx.push({t,m:false,pct:c?c.pct:0,cap:c?c.id:null})})}
+  buildPdf({pilot:h.p,date:new Date(h.d)},cx,btn);
+}
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-const APP_VERSION='0.9.0';
+const APP_VERSION='0.10.0';
 const NEWS=[
+ ['0.10.0','Informe PDF de la carrera con tiempos y capturas de cada pase (sesión actual e historial).'],
  ['0.9.0','Versionado de la app y esta sección de novedades.'],
  ['0.8.0','Pellizco para cambiar el tamaño de la cámara flotante; la cámara arranca sola si el permiso ya está concedido.'],
  ['0.7.0','Cámara flotante arrastrable con el dedo.'],

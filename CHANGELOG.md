@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.0 · 28 nov 2026
+- Botón "Descargar PDF": informe con piloto, fecha, resumen (vueltas, mejor, media, total), tabla de vueltas y las capturas de cada pase. También desde cada sesión del historial.
+- El historial guarda ahora los pases completos para poder rehacer el informe.
+
 ## 0.9.0 · 28 nov 2026
 - Versionado de la app: número de versión en la cabecera, sección "Novedades" y este changelog.
 
