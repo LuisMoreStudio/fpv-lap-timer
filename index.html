@@ -28,6 +28,8 @@ h1{font-size:18px;margin:0;font-weight:700;flex:none}
 .cam{--ar:1.7778;position:relative;background:#000;aspect-ratio:var(--ar);width:min(100%,calc(78vh * var(--ar)));margin:0 auto;overflow:hidden;touch-action:none}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cam .hint{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+.cam.mini{position:fixed;z-index:8;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(42vw,300px,calc(34vh * var(--ar)));margin:0;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.15);cursor:pointer}
+.cam.mini .hint{display:none}
 .flash{animation:fl .35s}
 @keyframes fl{from{box-shadow:inset 0 0 0 6px var(--acc)}to{box-shadow:inset 0 0 0 0 transparent}}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
@@ -86,11 +88,11 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 <div class="empty" id="iosTip" hidden>En iPhone: botón Compartir → <b>Añadir a pantalla de inicio</b> y ábrela desde el icono: se ve sin barra del navegador.</div>
 <main>
 <section>
-  <div class="cam" id="cam">
+  <div id="camWrap"><div class="cam" id="cam">
     <video id="v" playsinline muted></video>
     <canvas id="ov"></canvas>
     <div class="hint" id="hint">Arrastra sobre la imagen para marcar la puerta</div>
-  </div>
+  </div></div>
   <div class="meter" title="Movimiento en la puerta"><u id="mu"></u><i id="mi"></i><b id="mb"></b></div>
   <div class="big">
     <div><small>Vuelta actual</small><span id="cur">0.00</span></div>
@@ -244,7 +246,7 @@ $('bCal').onclick=()=>{calib={until:performance.now()+3000,max:0};$('bCal').text
 let drag=null;
 function rel(e){const r=videoRect();const b=cam.getBoundingClientRect();
   return{x:Math.max(0,Math.min(1,(e.clientX-b.left-r.x)/r.w)),y:Math.max(0,Math.min(1,(e.clientY-b.top-r.y)/r.h))}}
-cam.addEventListener('pointerdown',e=>{drag=rel(e);cam.setPointerCapture(e.pointerId)});
+cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;drag=rel(e);cam.setPointerCapture(e.pointerId)});
 cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
 cam.addEventListener('pointerup',()=>{drag=null;if(roi.w<.01||roi.h<.01)roi={x:.4,y:.3,w:.2,h:.4};save('roi',roi);prev=null;$('hint').style.display='none'});
@@ -479,6 +481,14 @@ $('bCsv').onclick=()=>{
   const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vueltas-fpv.csv';a.click();
 };
+// ---------- cámara flotante al hacer scroll ----------
+// Si la cámara está encendida y su sitio sale de pantalla, se queda en miniatura en una esquina (con OSD y puerta).
+const camWrap=$('camWrap');let camVisible=true;
+function setMini(){const on=!!stream&&!camVisible;if(on===cam.classList.contains('mini'))return;
+  if(on)camWrap.style.minHeight=camWrap.offsetHeight+'px';cam.classList.toggle('mini',on);if(!on)camWrap.style.minHeight=''}
+new IntersectionObserver(es=>{camVisible=es[0].isIntersecting;setMini()},{threshold:0.25}).observe(camWrap);
+cam.addEventListener('click',()=>{if(cam.classList.contains('mini'))camWrap.scrollIntoView({behavior:'smooth',block:'start'})});
+setInterval(setMini,500);
 // ---------- pantalla completa ----------
 // Android/escritorio: Fullscreen API. Si sales de ella (o el sistema la quita), el siguiente toque vuelve a entrar.
 // iPhone no permite pantalla completa en webs: se usa como app desde la pantalla de inicio (manifest).
