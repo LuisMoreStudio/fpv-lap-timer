@@ -36,7 +36,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { audioSession: { set ty
 globalThis.AudioContext = class { constructor() { contexts++; this.state = 'running'; } resume() { return Promise.resolve(); } createBuffer() { return {}; } createBufferSource() { return { connect() {}, start() { bufferStarts++; } }; } get destination() { return {}; } };
 globalThis.Audio = class { constructor() { this.paused = true; this.loop = false; } setAttribute() {} play() { audioPlays++; this.paused = false; return Promise.resolve(); } };
 
-const { say, initAudio, unlockAudio } = await import('../js/audio.js');
+const { say, initAudio, unlockAudio, speakText, MAX_VOICE_RATE } = await import('../js/audio.js');
 initAudio(() => {});
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const warn = () => mk('audioWarn').hidden === false;
@@ -103,6 +103,33 @@ test('la velocidad sale del deslizador, y por defecto es la normal (1)', () => {
   assert.equal(say('x').rate, 1.3);
   mk('voiceRate').value = '';
   assert.equal(say('x').rate, 1);
+});
+
+test('la velocidad nunca pasa de 1.3×, aunque haya guardado un valor mayor', () => {
+  assert.equal(MAX_VOICE_RATE, 1.3);
+  mk('voiceRate').value = '1.6';   // valor guardado con la v0.11.2, cuando el máximo era 1.6
+  assert.equal(say('x').rate, 1.3);
+  mk('voiceRate').value = '1';
+});
+
+test('speakText añade una cola de pausa al final y conserva el texto', () => {
+  assert.equal(speakText('Salida'), 'Salida, .');
+  assert.ok(speakText('siete coma cuarenta y dos').startsWith('siete coma cuarenta y dos'));
+});
+
+test('say envía al motor el texto con la cola de pausa', () => {
+  const u = say('Salida');
+  assert.equal(u.text, speakText('Salida'));
+});
+
+test('la duración esperada se calcula con el texto original, sin la cola de pausa', async () => {
+  // «abc»: mínimo 100 + 20·3 = 160 ms; con la cola («abc, .», 6 letras) serían 220 ms
+  behaviour = { durationMs: 2, error: null };
+  say('abc');
+  await wait(60);
+  assert.match(mk('audioWhy').textContent, /más de 160 ms/);
+  behaviour = { durationMs: 250, error: null };
+  say('Salida'); await wait(350);   // deja la voz otra vez en «funciona»
 });
 
 test('Probar voz: si no llega el evento de fin NO muestra el aviso rojo y enseña el diagnóstico', async () => {

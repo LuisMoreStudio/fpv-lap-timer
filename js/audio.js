@@ -106,6 +106,20 @@ function watchVoice(u, text) {
   });
 }
 
+// Velocidad máxima de la voz: en iPhone, cuanto más rápida, más se recorta el final de la frase.
+export const MAX_VOICE_RATE = 1.3;
+
+// Velocidad elegida en el deslizador «Velocidad de la voz», recortada al máximo (un valor guardado antiguo puede ser mayor).
+function voiceRate() {
+  return Math.min(MAX_VOICE_RATE, +$('voiceRate').value || 1);
+}
+
+// Texto que se envía al motor de voz: el original con una cola de pausa al final.
+// iOS recorta con un fundido el final de la frase, sobre todo a velocidad alta; así se come la pausa y no la última sílaba.
+export function speakText(text) {
+  return text + ', .';
+}
+
 // Canta un texto. Devuelve la frase o null si no se puede hablar.
 // Safari y Chrome pierden la frase si speak() va pegado a cancel(), y el motor puede quedarse en pausa:
 // por eso solo se cancela si hay algo hablando, se reanuda y se espera un instante tras cancelar.
@@ -115,11 +129,11 @@ export function say(txt) {
   const mustCancel = synth.speaking || synth.pending;
   if (mustCancel) synth.cancel();
   synth.resume();
-  const u = new SpeechSynthesisUtterance(txt);
+  const u = new SpeechSynthesisUtterance(speakText(txt)); // con cola de pausa; la duración esperada se calcula con el texto original
   u.lang = 'es-ES';
   const voice = chosenVoice();
   if (voice) u.voice = voice;
-  u.rate = +$('voiceRate').value || 1; // velocidad elegida en el deslizador «Velocidad de la voz» (antes fija en 1.15)
+  u.rate = voiceRate(); // velocidad elegida en el deslizador «Velocidad de la voz» (antes fija en 1.15), como mucho 1.3×
   u.volume = Math.min(1, +$('vol').value + 0.2);
   watchVoice(u, txt);
   if (mustCancel) setTimeout(() => synth.speak(u), 60);
@@ -155,7 +169,7 @@ export function initAudio(notify) {
       const camara = state.stream ? 'encendida' : 'apagada';
       const fin = u.log.some(e => e.startsWith('fin'));
       if (!fin) { try { speechSynthesis.cancel(); } catch (e) { /* ya no hay nada que cortar */ } }
-      const detalle = 'Voz: ' + voz + ' · velocidad ' + (+$('voiceRate').value || 1) + '× · cámara ' + camara + ' · sesión de audio: ' + sesion
+      const detalle = 'Voz: ' + voz + ' · velocidad ' + voiceRate() + '× · cámara ' + camara + ' · sesión de audio: ' + sesion
         + (NO_HACKS ? ' · modo sinaudio' : '') + ' · eventos: ' + (u.log.join(', ') || 'ninguno');
       $('voiceInfo').textContent = (fin ? '' : 'No llegó el aviso de fin (no es necesariamente un fallo: ¿se oyó entera?). ') + detalle;
     }, 4500);
