@@ -99,7 +99,7 @@ export function say(txt) {
   u.lang = 'es-ES';
   const voice = chosenVoice();
   if (voice) u.voice = voice;
-  u.rate = 1.15;
+  u.rate = +$('voiceRate').value || 1; // velocidad elegida en el deslizador «Velocidad de la voz» (antes fija en 1.15)
   u.volume = Math.min(1, +$('vol').value + 0.2);
   watchVoice(u, txt);
   if (mustCancel) setTimeout(() => synth.speak(u), 60);

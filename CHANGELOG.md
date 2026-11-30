@@ -5,6 +5,9 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.11.2 · 30 nov 2026
+- Nuevo deslizador «Velocidad de la voz» (0.6× a 1.6×), que se recuerda. Por defecto es 1.0×, la velocidad normal: hasta ahora iba fija en 1.15×, y en iPhone suena bastante más rápida de lo esperado.
+
 ## 0.11.1 · 30 nov 2026
 - Nuevo desplegable «Voz» en Sonido y voz: lista las voces en español del dispositivo y recuerda la elegida («Automática» usa la primera es-ES, como antes). Útil si el sistema elige una voz que suena peor.
 - El aviso de «La voz no suena» y «Probar voz» ahora dicen el motivo concreto: el error que da el navegador, o cuánto duró la voz frente a lo que debería durar.

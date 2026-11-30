@@ -89,6 +89,15 @@ test('un corte hecho por la propia app (canceled) no cuenta como fallo', async (
   assert.equal(warn(), false);
 });
 
+test('la velocidad sale del deslizador, y por defecto es la normal (1)', () => {
+  mk('voiceRate').value = '0.8';
+  assert.equal(say('x').rate, 0.8);
+  mk('voiceRate').value = '1.3';
+  assert.equal(say('x').rate, 1.3);
+  mk('voiceRate').value = '';
+  assert.equal(say('x').rate, 1);
+});
+
 test('con la casilla de voz desmarcada no habla', () => {
   mk('voice').checked = false;
   assert.equal(say('x'), null);
