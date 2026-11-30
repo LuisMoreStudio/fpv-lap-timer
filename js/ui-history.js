@@ -3,6 +3,7 @@ import { $, esc } from './dom.js';
 import { fmt, stats, lapList } from './laps.js';
 import { save } from './settings.js';
 import { state } from './state.js';
+import { upsertSession, capsInUse, savedIndex } from './session.js';
 import { capBySid, capDel, capClear, usage } from './store.js';
 import { pdfFromHist } from './pdf.js';
 import { renderLaps, openView, clearThumbs } from './ui-laps.js';
@@ -10,8 +11,9 @@ import { renderLaps, openView, clearThumbs } from './ui-laps.js';
 // ---------- historial ----------
 $('bSave').onclick=()=>{
   const laps=lapList(state.crosses);if(!laps.length)return;
-  state.hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid: state.sid,laps:laps.map(l=>+l.t.toFixed(3)),cx:state.crosses.map(c=>({t:Math.round(c.t),m:c.m,pct:c.pct,cap:c.cap}))});
-  state.hist=state.hist.slice(0,200);save('hist',state.hist);renderHist();
+  // Guardar otra vez la misma carrera actualiza su entrada (mismo sid) en lugar de duplicarla.
+  const session={d:new Date().toISOString(),p:$('pilot').value||'',sid: state.sid,laps:laps.map(l=>+l.t.toFixed(3)),cx:state.crosses.map(c=>({t:Math.round(c.t),m:c.m,pct:c.pct,cap:c.cap}))};
+  state.hist=upsertSession(state.hist,session).slice(0,200);save('hist',state.hist);renderHist();
   $('bSave').textContent='Guardada ✓';setTimeout(()=>$('bSave').textContent='Guardar sesión',1500);
 };
 export function renderHist(){
@@ -29,7 +31,12 @@ $('hist').addEventListener('click',async e=>{
   const cb=e.target.closest('[data-caps]');
   if(cb){const caps=(await capBySid(cb.dataset.caps)).sort((a,b)=>a.t-b.t);if(!caps.length){cb.textContent='Sin capturas';return}openView(caps.map(c=>c.id),caps[0].id,false);return}
   const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;
-  if(pendingDel===i){const h=state.hist.splice(i,1)[0];save('hist',state.hist);pendingDel=null;if(h.sid)(await capBySid(h.sid)).forEach(c=>capDel(c.id));renderHist();usage()}
+  if(pendingDel===i){
+    // Las capturas que usa otra sesión guardada o la carrera en curso se conservan.
+    const inUse=capsInUse(state.hist,state.crosses,i);
+    const h=state.hist.splice(i,1)[0];save('hist',state.hist);pendingDel=null;
+    if(h.sid)(await capBySid(h.sid)).forEach(c=>{if(!inUse.has(c.id))capDel(c.id)});
+    renderHist();usage()}
   else{pendingDel=i;b.textContent='¿Borrar sesión y capturas?';setTimeout(()=>{if(pendingDel===i){pendingDel=null;renderHist()}},3000)}});
 let clearArm=false;
 $('bClear').onclick=async()=>{
@@ -46,7 +53,9 @@ $('bClear').onclick=async()=>{
 $('bCsv').onclick=()=>{
   const rows=[['fecha','piloto','vuelta','tiempo_s']];
   state.hist.forEach(h=>h.laps.forEach((t,i)=>rows.push([h.d,h.p,i+1,t])));
-  lapList(state.crosses).forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
+  // La carrera en curso solo se añade si no está guardada ya; si se guardó y luego hubo más vueltas, van solo las nuevas.
+  const savedAt=savedIndex(state.hist,state.sid),savedLaps=savedAt<0?0:state.hist[savedAt].laps.length;
+  lapList(state.crosses).slice(savedLaps).forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
   const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vueltas-fpv.csv';a.click();
 };

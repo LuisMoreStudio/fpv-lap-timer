@@ -43,8 +43,19 @@ function copyFrame(src, b, label) {
 const toBlob = c => new Promise(r => c.toBlob(r, 'image/jpeg', .82));
 async function finishCapture(p) {
   const blobs = await Promise.all(p.frames.map(toBlob));
-  await capPut({ id: p.id, sid: p.sid, t: p.t, pct: p.pct, frames: blobs });
+  // at: hora real del pase (Date.now()), campo opcional desde la v0.11.4 para que el visor enseñe la hora correcta
+  // en sesiones de otros días; t va en la base de performance.now(), que cambia en cada carga de la página.
+  await capPut({ id: p.id, sid: p.sid, t: p.t, at: p.at, pct: p.pct, frames: blobs });
   emit('capture-saved');
+}
+
+// Instante de un fotograma en la base de performance.now(), la misma de los pases manuales y del crono en vivo.
+// Se usa la hora de captura de la cámara si la hay y es coherente; si falta o se desvía más de 1 s, la del momento.
+const MAX_CAPTURE_DRIFT_MS = 1000;
+export function frameTime(captureTime, now) {
+  if (typeof captureTime !== 'number' || !Number.isFinite(captureTime)) return now;
+  if (Math.abs(captureTime - now) > MAX_CAPTURE_DRIFT_MS) return now;
+  return captureTime;
 }
 
 // ---------- bucle de detección ----------
@@ -66,7 +77,7 @@ function loop() {
     const idle = !state.armed && !state.calib && !state.pend && !state.dragging; // arrastrar la puerta también cuenta como actividad
     if (idle && t - state.lastProcAt < IDLE_FRAME_MS) { loop(); return; }
     state.lastProcAt = t;
-    try { process(meta && meta.captureTime ? meta.captureTime : now); } catch (e) { console.error('Error en el fotograma', e); }
+    try { process(frameTime(meta ? meta.captureTime : undefined, now)); } catch (e) { console.error('Error en el fotograma', e); }
     state.procMs = state.procMs * 0.9 + (performance.now() - t) * 0.1; // coste medio de procesar un fotograma
     loop();
   };
@@ -138,7 +149,7 @@ function registerCross(ts, manual, pct, curC) {
     const frames = [];
     for (let i = RING - 1; i >= 1; i--) { const src = ring[(state.ringI - 1 - i + RING * 2) % RING]; frames.push(copyFrame(src, state.capBox, '-' + i)); }
     frames.push(copyFrame(curC, state.capBox, '0'));
-    state.pend = { id: c.cap, sid: state.sid, t: ts, pct: c.pct, frames };
+    state.pend = { id: c.cap, sid: state.sid, t: ts, at: Date.now(), pct: c.pct, frames };
   }
   state.crosses.push(c);
   emit('cross', { cross: c });

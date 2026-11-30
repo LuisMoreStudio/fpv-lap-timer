@@ -43,6 +43,8 @@ if(lsGet('roi'))$('hint').style.display='none';
 // La cámara avisa con eventos; aquí se enlazan con la interfaz y el bucle de detección.
 on('camera-started',armUI);
 on('camera-stopped',armUI);
+// Si se apaga la cámara a mitad de calibración, la calibración se cancela: el botón vuelve a su texto.
+on('camera-stopped',()=>{$('bCal').textContent='Calibrar ruido'});
 // El núcleo de detección avisa con eventos; aquí se enlazan con la interfaz, el sonido y la voz.
 initDetector();
 on('cross',()=>{

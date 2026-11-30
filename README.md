@@ -18,6 +18,7 @@ El código vive en `js/`, un módulo por responsabilidad. **El núcleo no depend
 | Núcleo | Qué hace |
 | --- | --- |
 | `laps.js` | Cálculo puro de vueltas (tiempos, estadísticas, quitar un pase). Sin DOM. |
+| `session.js` | Lógica pura de sesiones guardadas: guardar sin duplicar, vueltas sin guardar, capturas en uso. Sin DOM. |
 | `state.js` | Estado vivo compartido (`state`) y emisor de eventos. |
 | `settings.js` | Ajustes y datos pequeños en `localStorage`. |
 | `store.js` | Capturas en IndexedDB: guardar, borrar y contar. |
@@ -47,7 +48,7 @@ npm run check                   # arquitectura: sin ciclos de importación y el 
 
 - **Probar en el móvil:** la cámara exige HTTPS, así que se prueba en la vista previa de Vercel de una rama.
 - **Diagnóstico:** añadir `?debug` a la dirección muestra en el OSD el coste de cada fase del fotograma y las medidas del vídeo.
-- **Qué prueban los tests:** la lógica de vueltas, el estado y los eventos, la detección con fotogramas simulados, el modo puerta con dedos simulados, la espera automática, el almacenamiento con una IndexedDB simulada y el arranque de la app con un DOM simulado. **No prueban** la cámara, el sonido ni el dibujo reales: eso es la prueba manual en un móvil.
+- **Qué prueban los tests:** la lógica de vueltas y de sesiones guardadas, el estado y los eventos, el arranque y apagado de la cámara con un `getUserMedia` simulado, la voz, la detección con fotogramas simulados, el modo puerta con dedos simulados, la espera automática, el almacenamiento con una IndexedDB simulada y el arranque de la app con un DOM simulado. **No prueban** la cámara, el sonido ni el dibujo reales: eso es la prueba manual en un móvil.
 
 ## Datos guardados
 No cambiar sin migración: `localStorage` (`hist`, `roi`, `miniPos`, `miniW`, `cfg_*`) e IndexedDB `fpvlap` versión 1 (almacén `caps`, clave `id`, índice `sid`).

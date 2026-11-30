@@ -22,14 +22,21 @@ function constraints(){
   if(id)video.deviceId={exact:id};else video.facingMode={ideal:'environment'};
   return{audio:false,video};
 }
+// Un solo arranque a la vez: el arranque automático por permiso más un toque en «Activar cámara»,
+// o dos toques rápidos, abrían dos flujos y uno se quedaba encendido sin usar (cámara ocupada y batería).
+let starting=false;
 async function startCam(){
   unlockAudio();
+  if(starting)return;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').innerHTML='<span style="color:var(--warn)">Este navegador no da acceso a la cámara. Ábrela en Chrome o Safari.</span>';return}
+  starting=true;
   $('st').textContent='Pidiendo permiso de cámara…';
   const slow=setTimeout(()=>{if(!state.stream)$('st').innerHTML='<span style="color:var(--warn)">El navegador no responde al permiso. Revisa el icono de cámara en la barra de direcciones o los permisos de cámara del sistema.</span>'},6000);
   try{
-    state.stream=await navigator.mediaDevices.getUserMedia(constraints());
+    const stream=await navigator.mediaDevices.getUserMedia(constraints());
     clearTimeout(slow);
+    if(state.stream){stream.getTracks().forEach(t=>t.stop());return} // ya hay una cámara abierta: el flujo nuevo sobra
+    state.stream=stream;
     // Safari dibuja mal el vídeo si se cambia el flujo en un elemento ya usado (ver freshVideo en dom.js).
     if(v.srcObject||v.readyState>0)freshVideo(); // elemento nuevo si ya se usó (ver dom.js); v apunta ya al nuevo
     v.srcObject=state.stream;await v.play();
@@ -45,6 +52,7 @@ async function startCam(){
     state.lastFrameAt=performance.now();state.stallStage=0;listCams();emit('camera-started');
   }catch(e){clearTimeout(slow);state.stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra esa cámara',NotReadableError:'la cámara la está usando otra app',OverconstrainedError:'esa cámara no admite esta calidad, prueba otra'};
     $('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(m[e.name]||e.name||e)+'</span>';}
+  finally{starting=false}
 }
 function camLostHandler(){if(!state.stream)return;const wasArmed=state.armed;stopCam();state.camLost=true;
   $('hint').style.display='';$('hint').textContent='Cámara desactivada · toca aquí para reactivarla';
@@ -52,6 +60,7 @@ function camLostHandler(){if(!state.stream)return;const wasArmed=state.armed;sto
   emit('camera-lost')}
 function resumeVideo(){v.play().catch(()=>{});emit('camera-resume')}
 function stopCam(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;v.srcObject=null;state.armed=false;
+  state.calib=null; // una calibración a medias se cancela (el botón lo restaura la interfaz al oír 'camera-stopped')
   $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal','bRoi'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;emit('camera-stopped');state.wakeLock?.release?.();}
 const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam()}};
 

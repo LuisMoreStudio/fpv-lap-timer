@@ -26,7 +26,7 @@ globalThis.window = globalThis;
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 
 const { state, on } = await import('../js/state.js');
-const { initDetector } = await import('../js/detector.js');
+const { initDetector, frameTime } = await import('../js/detector.js');
 initDetector();
 
 const events = [];
@@ -113,4 +113,30 @@ test('el bucle sigue pidiendo fotogramas aunque falle uno', () => {
   assert.doesNotThrow(() => frame(clock += 17, 10));
   console.error = orig;
   assert.equal(typeof frameCb, 'function', 'tras el fallo debe haber pedido el siguiente fotograma');
+});
+
+test('frameTime: usa la hora de captura si es coherente con el reloj', () => {
+  assert.equal(frameTime(5000, 5030), 5000);
+  assert.equal(frameTime(5000, 6000), 5000, 'justo 1 s de diferencia todavía vale');
+});
+
+test('frameTime: sin hora de captura, o desviada más de 1 s, usa la del momento', () => {
+  assert.equal(frameTime(undefined, 5030), 5030);
+  assert.equal(frameTime(null, 5030), 5030);
+  assert.equal(frameTime(NaN, 5030), 5030);
+  assert.equal(frameTime(1.7e12, 5030), 5030, 'hora en otra base (epoch)');
+  assert.equal(frameTime(3000, 5030), 5030, 'desviada 2 s hacia atrás');
+});
+
+test('captura: el pase guarda la hora real (at) además del instante t', () => {
+  reset(); state.armed = true; state.sid = 's9';
+  el('capOn').checked = true;
+  const before = Date.now();
+  frame(clock += 17, 10);
+  frame(clock += 17, 10);
+  frame(clock += 17, 90);           // pase con captura
+  assert.ok(state.pend, 'hay una captura en curso');
+  assert.ok(state.pend.at >= before && state.pend.at <= Date.now(), 'at es la hora del reloj');
+  assert.equal(state.pend.t, state.crosses[0].t);
+  el('capOn').checked = false; state.pend = null;
 });

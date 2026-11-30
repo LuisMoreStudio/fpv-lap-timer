@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.11.3';
+export const APP_VERSION='0.11.4';
 export const NEWS=[
+ ['0.11.4','Voz: ya no se corta el final de la frase (velocidad máxima 1.3×). Arreglos: una sola cámara aunque se toque dos veces, Armar pide confirmación si hay vueltas sin guardar, guardar dos veces no duplica la sesión, borrar o deshacer ya no rompe capturas de otra sesión, hora correcta en el visor, calibración que no se queda colgada y CSV sin duplicados.'],
  ['0.11.3','Voz: el desbloqueo de audio se hace una sola vez (antes en cada toque, lo que podía cortar la voz con un fundido), sin falsa alarma si Safari no avisa del final, y «Probar voz» muestra un diagnóstico con tiempos.'],
  ['0.11.2','Deslizador «Velocidad de la voz» (por defecto la normal, antes iba fija un 15 % más rápida).'],
  ['0.11.1','Voz: selector de voz y el aviso de «la voz no suena» dice el motivo exacto (error del navegador o cuánto duró la voz).'],

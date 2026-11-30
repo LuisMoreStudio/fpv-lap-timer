@@ -2,18 +2,35 @@
 import { $, esc } from './dom.js';
 import { fmt, stats, lapList, removeCross } from './laps.js';
 import { state, running } from './state.js';
+import { unsavedLaps, capsInUse } from './session.js';
 import { capGet, capDel, usage } from './store.js';
 import { crossManual } from './detector.js';
 
 // ---------- armado / pases ----------
+// Armar empieza una carrera nueva y vacía la anterior. Si tiene vueltas sin guardar, pide una segunda pulsación
+// en 3 s (como «Vaciar capturas») para no perderlas sin querer.
+let discardArmed=false,discardTimer=null;
 $('bArm').onclick=()=>{
-  if(state.armed){state.armed=false}
-  else{state.armed=true;state.crosses=[];state.ignored=0;$('ign').textContent='';state.tLastCross=-1e9;state.sid='s'+Date.now();renderLaps()}
+  if(state.armed){state.armed=false;armUI();return}
+  const pending=unsavedLaps(state.hist,state.sid,state.crosses);
+  if(pending>0&&!discardArmed){
+    discardArmed=true;
+    $('bArm').textContent='¿Descartar '+pending+(pending===1?' vuelta':' vueltas')+' sin guardar? Pulsa otra vez';
+    $('bArm').className='stop';
+    discardTimer=setTimeout(()=>{discardArmed=false;armUI()},3000);
+    return;
+  }
+  discardArmed=false;clearTimeout(discardTimer);
+  state.armed=true;state.crosses=[];state.ignored=0;$('ign').textContent='';state.tLastCross=-1e9;state.sid='s'+Date.now();
+  clearThumbs(); // las miniaturas de la carrera anterior ya no se ven: se libera su memoria
+  renderLaps();
   armUI();
 };
 export function armUI(){const b=$('bArm');b.textContent=state.armed?'Parar':'Armar';b.className=state.armed?'stop':(state.stream?'pri':'')}
 $('bMan').onclick=()=>{if(state.armed)crossManual()};
-$('bUndo').onclick=()=>{const c=state.crosses.pop();if(c&&c.cap)capDel(c.cap);
+// La captura del pase quitado solo se borra si nadie más la usa (por ejemplo, la sesión ya guardada en el historial).
+const capFree=id=>!capsInUse(state.hist,state.crosses).has(id);
+$('bUndo').onclick=()=>{const c=state.crosses.pop();if(c&&c.cap&&capFree(c.cap))capDel(c.cap);
   state.tLastCross=state.crosses.length?state.crosses[state.crosses.length-1].t:-1e9; // sin esto el siguiente pase real podía ignorarse por vuelta mínima
   renderLaps()};
 
@@ -50,7 +67,10 @@ async function showView(){
   vUrls=c.frames.map(b=>URL.createObjectURL(b));
   const ci=state.crosses.findIndex(x=>x.cap===id);
   let lab='Pase';if(vLive&&ci>=0){lab=ci===0?'Salida':'Vuelta '+ci+' · '+fmt((state.crosses[ci].t-state.crosses[ci-1].t)/1000)+' s'}
-  $('vInfo').textContent=lab+' · movimiento '+c.pct+' % · '+new Date(Date.now()-(performance.now()-c.t)).toLocaleTimeString('es-ES')+' · '+(vIdx+1)+'/'+vList.length;
+  // La hora sale de `at` (reloj real, guardado desde la v0.11.4). Las capturas antiguas no lo tienen y no se inventa:
+  // `t` va en la base de performance.now(), que cambia en cada carga de la página.
+  const hora=c.at?' · '+new Date(c.at).toLocaleTimeString('es-ES'):'';
+  $('vInfo').textContent=lab+' · movimiento '+c.pct+' %'+hora+' · '+(vIdx+1)+'/'+vList.length;
   $('vStrip').innerHTML=vUrls.map((u,i)=>`<img src="${u}" data-f="${i}" class="${i===vFrame?'sel':''}" alt="Fotograma ${i-2}">`).join('');
   $('vImg').src=vUrls[Math.min(vFrame,vUrls.length-1)];
   $('vPrev').disabled=vIdx<=0;$('vNext').disabled=vIdx>=vList.length-1;$('vDel').style.display=vLive&&ci>=0?'':'none';
@@ -62,7 +82,7 @@ $('vClose').onclick=()=>{$('view').classList.remove('on')};
 document.addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key==='Escape')$('vClose').onclick();if(e.key==='ArrowLeft')$('vPrev').onclick();if(e.key==='ArrowRight')$('vNext').onclick()});
 $('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor quedan fusionadas en una
   const id=vList[vIdx],ci=state.crosses.findIndex(x=>x.cap===id);if(ci<0)return;
-  state.crosses=removeCross(state.crosses,ci);capDel(id);if(thumbs.has(id)){URL.revokeObjectURL(thumbs.get(id));thumbs.delete(id)}vList.splice(vIdx,1);
+  state.crosses=removeCross(state.crosses,ci);if(capFree(id))capDel(id);if(thumbs.has(id)){URL.revokeObjectURL(thumbs.get(id));thumbs.delete(id)}vList.splice(vIdx,1);
   if(ci===state.crosses.length&&state.crosses.length)state.tLastCross=state.crosses[state.crosses.length-1].t;
   renderLaps();usage();if(!vList.length)$('vClose').onclick();else{vIdx=Math.min(vIdx,vList.length-1);showView()}
 };

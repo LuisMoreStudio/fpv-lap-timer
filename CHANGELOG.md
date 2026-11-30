@@ -5,6 +5,29 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.11.4 · 30 nov 2026
+**Voz**
+- El final de la frase ya no se corta con un fundido a velocidad alta: al texto que se envía al motor de voz se le añade una cola de pausa («, .»), de modo que el recorte de iOS se come silencio y no la última sílaba. La duración esperada (aviso de «la voz no suena») se sigue calculando con el texto original.
+- El deslizador «Velocidad de la voz» llega como mucho a 1.3× (antes 1.6×), porque el corte crece con la velocidad. Un valor guardado mayor se recorta a 1.3× al hablar.
+- Se mantiene todo lo de la 0.11.3: desbloqueo de audio una sola vez, sin falsa alarma de 4 s, diagnóstico en «Probar voz» e interruptor `?sinaudio`.
+
+**Arreglos encontrados en la revisión del código**
+- Doble arranque de cámara: el arranque automático por permiso más un toque en «Activar cámara», o dos toques rápidos, abrían dos flujos y uno se quedaba encendido (cámara ocupada y gasto de batería). Ahora solo hay un arranque a la vez y, si al llegar el permiso ya hay cámara, el flujo sobrante se para.
+- «Armar» con una carrera sin guardar la borraba sin avisar. Ahora pide una segunda pulsación: «¿Descartar N vueltas sin guardar? Pulsa otra vez» (3 s, como «Vaciar capturas»). Si la sesión se guardó y después hubo más vueltas, cuenta solo las nuevas.
+- «Guardar sesión» dos veces duplicaba la sesión en el historial, y las dos copias compartían capturas. Ahora se actualiza la entrada existente (mismo identificador de sesión).
+- Borrar una sesión del historial ya no borra las capturas que siguen en uso por otra sesión guardada (por ejemplo, copias duplicadas de versiones anteriores) o por la carrera en curso.
+- «Deshacer» y «Quitar pase» del visor ya no borran la captura del pase si la sesión ya está guardada en el historial (quedaba una captura rota en el visor y el PDF).
+- Hora del visor: se calculaba con el reloj interno de la página, que se reinicia en cada carga, y salía una hora falsa en sesiones de otros días. Las capturas nuevas guardan la hora real (campo opcional `at`); las antiguas no muestran hora. Sin migración ni cambio de formato.
+- Base de tiempo de los pases: si la hora de captura de la cámara falta o se desvía más de 1 s del reloj de la página, se usa la del momento, para que pases automáticos, manuales y crono en vivo vayan siempre en la misma base.
+- Calibración atascada: apagar la cámara a mitad de «Calibrar ruido» dejaba la calibración y el texto «Calibrando…» colgados. Ahora se cancela y el botón vuelve a «Calibrar ruido».
+- Las miniaturas de la carrera anterior se liberan al armar una nueva (antes se acumulaban en memoria).
+- El CSV ya no repite la carrera en curso si ya está guardada en el historial (solo añade las vueltas posteriores al guardado, si las hay).
+
+**Código y tests**
+- Nuevo módulo de núcleo `js/session.js` con funciones puras: `upsertSession`, `unsavedLaps`, `capsInUse` y `savedIndex`. `speakText` (en `audio.js`) y `frameTime` (en `detector.js`) también son puras y exportadas.
+- 18 tests nuevos (77 en total): voz, sesiones, base de tiempo, hora de las capturas y arranque y apagado de la cámara con un `getUserMedia` simulado.
+- Datos guardados compatibles: sin cambios de formato (solo el campo opcional `at` en las capturas nuevas).
+
 ## 0.11.3 · 30 nov 2026
 - El desbloqueo de audio de iPhone (sesión «playback», sonido silencioso, pista en bucle) se hacía en cada toque de la pantalla, cuatro veces por toque. Cada vez tocaba la sesión de audio, algo que en iOS puede cortar o atenuar con un fundido una voz que está sonando. Ahora se activa una sola vez y después solo se reanuda lo que el sistema haya suspendido.
 - Falsa alarma corregida: «la voz no llegó a terminar en 4 s» ya no se da por fallo. Safari a veces no envía el evento de fin aunque la voz se oiga entera.
