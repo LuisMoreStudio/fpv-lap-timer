@@ -27,3 +27,9 @@ Criterio AC5: la v0.11.0 debe medir **≥ 48 fps** en las mismas condiciones.
 - T014 `detector.js`: bucle, medida de movimiento, calibración, capturas y registro de pases; avisa con `frame`, `cross`, `cross-ignored`, `calib-done`, `capture-saved`. Sin importar interfaz.
 - Rendimiento (fuera del refactor, versiones 0.10.8 a 0.10.11): con `?debug` se midió que leer el vídeo era el 94 % del coste (≈10 ms por fotograma en iPhone, igual a 720p que a 540p: espera de la GPU, no ancho de banda). Reposo a 15 fps y una sola lectura del vídeo por fotograma. El ahorro grande queda para una fase propia de detección en GPU (WebGL), decidida por el usuario después del refactor.
 - Tests: 24 (lógica de vueltas, estado y eventos, arranque en seco y detector con fotogramas simulados).
+
+## T015 a T019
+- `ui-laps.js` (armar, pase manual, deshacer, calibrar, tabla, visor), `ui-history.js` (historial, CSV, vaciar capturas), `minicam.js` (cámara flotante), `roi.js` (puerta; no estaba en el plan). `app.js` pasa de 469 a 69 líneas (criterio T018: ≤150).
+- T019 `scripts/check-imports.js` + `tests/imports.test.js`: sin ciclos, núcleo sin importar interfaz, todo módulo clasificado. Comprobado también en negativo con módulos malos a propósito.
+- 25 tests en verde, ESLint `no-undef` y `no-unused-vars` limpios.
+- Pendiente: T020 (fps y FULL en móvil con datos antiguos), T021 (README y versión 0.11.0), T022 (cierre y push a main).

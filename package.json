@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Cronómetro de vueltas FPV con la cámara del móvil. Web estática, sin build.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "check": "node scripts/check-imports.js"
   }
 }

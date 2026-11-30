@@ -2,21 +2,25 @@
    Detección: diferencia entre fotogramas dentro de la puerta (ROI), muestreada a resolución casi nativa
    para drones pequeños. Cada pase guarda 5 fotogramas (2 antes, el del disparo, 2 después) en IndexedDB.
    Las vueltas salen de la lista de pases: quitar un pase falso fusiona las dos vueltas afectadas. */
-import { fmt, stats, lapList, removeCross } from './laps.js';
+import { fmt, lapList } from './laps.js';
 import { $, esc } from './dom.js';
-import { lsGet, lsSet, load, save, labels, meterPos, initSettings } from './settings.js';
-import { capGet, capDel, capBySid, capClear, usage, initStore } from './store.js';
+import { lsGet, lsSet, labels, meterPos, initSettings } from './settings.js';
+import { usage, initStore } from './store.js';
 import { sound, say, initAudio } from './audio.js';
 import { APP_VERSION, NEWS } from './version.js';
 import { state, running, on } from './state.js';
 import { flashMsg } from './status.js';
 import { initCamera } from './camera.js';
-import { initDetector, crossManual } from './detector.js';
-import { draw, videoRect, fitCam } from './overlay.js';
-import { initPdf, pdfFromHist } from './pdf.js';
+import { initDetector } from './detector.js';
+import { draw } from './overlay.js';
+import { initPdf } from './pdf.js';
 import { initFullscreen } from './fullscreen.js';
+import { armUI, renderLaps } from './ui-laps.js';
+import { renderHist } from './ui-history.js';
+import { initMinicam } from './minicam.js';
+import { initRoi } from './roi.js';
 
-const v=$('v'),cam=$('cam');
+const cam=$('cam');
 
 
 
@@ -25,143 +29,11 @@ initSettings();
 initStore();
 
 
-// ---------- armado / pases ----------
-$('bArm').onclick=()=>{
-  if(state.armed){state.armed=false}
-  else{state.armed=true;state.crosses=[];state.ignored=0;$('ign').textContent='';state.tLastCross=-1e9;state.sid='s'+Date.now();renderLaps()}
-  armUI();
-};
-function armUI(){const b=$('bArm');b.textContent=state.armed?'Parar':'Armar';b.className=state.armed?'stop':(state.stream?'pri':'')}
-$('bMan').onclick=()=>{if(state.armed)crossManual()};
-$('bUndo').onclick=()=>{const c=state.crosses.pop();if(c&&c.cap)capDel(c.cap);
-  state.tLastCross=state.crosses.length?state.crosses[state.crosses.length-1].t:-1e9; // sin esto el siguiente pase real podía ignorarse por vuelta mínima
-  renderLaps()};
-
-// ---------- calibración de ruido ----------
-$('bCal').onclick=()=>{state.calib={until:performance.now()+3000,max:0};$('bCal').textContent='Calibrando… no pases nada';$('bCal').disabled=true};
-
-// ---------- puerta (ROI) ----------
-let drag=null;
-function rel(e){const r=videoRect();const b=cam.getBoundingClientRect();
-  return{x:Math.max(0,Math.min(1,(e.clientX-b.left-r.x)/r.w)),y:Math.max(0,Math.min(1,(e.clientY-b.top-r.y)/r.h))}}
-cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;drag=rel(e);state.dragging=true;cam.setPointerCapture(e.pointerId)});
-cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
-  state.roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
-cam.addEventListener('pointerup',()=>{if(!drag)return;drag=null;state.dragging=false;if(state.roi.w<.01||state.roi.h<.01)state.roi={x:.4,y:.3,w:.2,h:.4};save('roi',state.roi);state.prev=null;$('hint').style.display='none'});
-v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();state.prev=null;state.prevG=null});
-
+initRoi();
+initMinicam();
 initAudio(flashMsg);
 initPdf(flashMsg);
 initFullscreen();
-// ---------- vueltas ----------
-const thumbs=new Map();
-async function thumb(id){if(!id)return'';if(thumbs.has(id))return thumbs.get(id);const c=await capGet(id);if(!c)return'';const u=URL.createObjectURL(c.frames[2]||c.frames[0]);thumbs.set(id,u);return u}
-let renderSeq=0;
-async function renderLaps(){
-  const seq=++renderSeq,laps=lapList(state.crosses),s=stats(laps.map(l=>l.t));
-  $('last').textContent=laps.length?fmt(laps[laps.length-1].t):'–';
-  $('best').textContent=s?fmt(s.best):'–';
-  $('bUndo').disabled=!state.crosses.length;$('bSave').disabled=!laps.length;$('bPdf').disabled=!state.crosses.length;
-  if(!running())$('cur').textContent='0.00';
-  if(!state.crosses.length){$('laps').innerHTML='<div class="empty">Sin pases todavía.</div>';return}
-  const rows=[];
-  for(const l of laps.slice().reverse())rows.push({lab:'Vuelta '+l.i+(l.c.m?' <span class="tag">manual</span>':''),t:fmt(l.t),d:l.t-s.best<0.005?'—':'+'+(l.t-s.best).toFixed(2),pct:l.c.m?'':l.c.pct+' %',cap:l.c.cap,best:l.t===s.best&&laps.length>1});
-  const c0=state.crosses[0];rows.push({lab:'Salida',t:'',d:'',pct:c0.m?'':c0.pct+' %',cap:c0.cap,best:false});
-  const imgs=await Promise.all(rows.map(r=>thumb(r.cap)));if(seq!==renderSeq)return;
-  $('laps').innerHTML='<table><thead><tr><th>Pase</th><th></th><th>Tiempo</th><th>Δ mejor</th><th>Mov.</th></tr></thead><tbody>'+
-   rows.map((r,i)=>`<tr class="${r.best?'best':''}"><td>${r.lab}</td><td>${imgs[i]?`<img src="${imgs[i]}" data-cap="${esc(r.cap)}" alt="Captura">`:''}</td><td>${r.t}</td><td>${r.d}</td><td class="tag">${r.pct}</td></tr>`).join('')+
-   '</tbody></table>'+(s?`<div class="empty">Media ${fmt(s.avg)} · Total ${fmt(s.total)} · ${s.n} vueltas</div>`:'');
-}
-$('laps').addEventListener('click',e=>{const im=e.target.closest('img[data-cap]');if(im)openView(state.crosses.filter(c=>c.cap).map(c=>c.cap),im.dataset.cap,true)});
-// ---------- visor de capturas ----------
-let vList=[],vIdx=0,vFrame=2,vLive=false,vUrls=[];
-async function openView(list,id,live){vList=list;vIdx=Math.max(0,list.indexOf(id));vLive=live;vFrame=2;$('view').classList.add('on');await showView()}
-async function showView(){
-  vUrls.forEach(u=>URL.revokeObjectURL(u));vUrls=[];
-  const id=vList[vIdx],c=id&&await capGet(id);
-  if(!c){$('vInfo').textContent='Captura no disponible';$('vImg').removeAttribute('src');$('vStrip').innerHTML='';return}
-  vUrls=c.frames.map(b=>URL.createObjectURL(b));
-  const ci=state.crosses.findIndex(x=>x.cap===id);
-  let lab='Pase';if(vLive&&ci>=0){lab=ci===0?'Salida':'Vuelta '+ci+' · '+fmt((state.crosses[ci].t-state.crosses[ci-1].t)/1000)+' s'}
-  $('vInfo').textContent=lab+' · movimiento '+c.pct+' % · '+new Date(Date.now()-(performance.now()-c.t)).toLocaleTimeString('es-ES')+' · '+(vIdx+1)+'/'+vList.length;
-  $('vStrip').innerHTML=vUrls.map((u,i)=>`<img src="${u}" data-f="${i}" class="${i===vFrame?'sel':''}" alt="Fotograma ${i-2}">`).join('');
-  $('vImg').src=vUrls[Math.min(vFrame,vUrls.length-1)];
-  $('vPrev').disabled=vIdx<=0;$('vNext').disabled=vIdx>=vList.length-1;$('vDel').style.display=vLive&&ci>=0?'':'none';
-}
-$('vStrip').addEventListener('click',e=>{const im=e.target.closest('img[data-f]');if(!im)return;vFrame=+im.dataset.f;$('vImg').src=vUrls[vFrame];[...$('vStrip').children].forEach((x,i)=>x.classList.toggle('sel',i===vFrame))});
-$('vPrev').onclick=()=>{if(vIdx>0){vIdx--;showView()}};
-$('vNext').onclick=()=>{if(vIdx<vList.length-1){vIdx++;showView()}};
-$('vClose').onclick=()=>{$('view').classList.remove('on')};
-document.addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key==='Escape')$('vClose').onclick();if(e.key==='ArrowLeft')$('vPrev').onclick();if(e.key==='ArrowRight')$('vNext').onclick()});
-$('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor quedan fusionadas en una
-  const id=vList[vIdx],ci=state.crosses.findIndex(x=>x.cap===id);if(ci<0)return;
-  state.crosses=removeCross(state.crosses,ci);capDel(id);thumbs.delete(id);vList.splice(vIdx,1);
-  if(ci===state.crosses.length&&state.crosses.length)state.tLastCross=state.crosses[state.crosses.length-1].t;
-  renderLaps();usage();if(!vList.length)$('vClose').onclick();else{vIdx=Math.min(vIdx,vList.length-1);showView()}
-};
-// ---------- historial ----------
-$('bSave').onclick=()=>{
-  const laps=lapList(state.crosses);if(!laps.length)return;
-  state.hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid: state.sid,laps:laps.map(l=>+l.t.toFixed(3)),cx:state.crosses.map(c=>({t:Math.round(c.t),m:c.m,pct:c.pct,cap:c.cap}))});
-  state.hist=state.hist.slice(0,200);save('hist',state.hist);renderHist();
-  $('bSave').textContent='Guardada ✓';setTimeout(()=>$('bSave').textContent='Guardar sesión',1500);
-};
-function renderHist(){
-  $('hist').innerHTML=!state.hist.length?'<div class="empty">Aún no has guardado sesiones.</div>':
-   state.hist.map((h,i)=>{
-    const s=stats(h.laps),d=new Date(h.d);
-    const fecha=d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
-    return `<div class="hrow"><div class="hmain"><b>${fecha}</b>${h.p?' · '+esc(h.p):''}</div>`+
-     `<div class="hstats"><span>${s.n} ${s.n===1?'vuelta':'vueltas'}</span><span>Mejor <b>${fmt(s.best)}</b></span><span>Media ${fmt(s.avg)}</span></div>`+
-     `<div class="hact">${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button>`:''}<button class="sm" data-pdf="${i}">PDF</button><button class="sm danger" data-del="${i}">✕ Borrar</button></div></div>`}).join('');
-}
-let pendingDel=null;
-$('hist').addEventListener('click',async e=>{
-  const pb=e.target.closest('[data-pdf]');if(pb){const h=state.hist[+pb.dataset.pdf];pdfFromHist(h,pb);return}
-  const cb=e.target.closest('[data-caps]');
-  if(cb){const caps=(await capBySid(cb.dataset.caps)).sort((a,b)=>a.t-b.t);if(!caps.length){cb.textContent='Sin capturas';return}openView(caps.map(c=>c.id),caps[0].id,false);return}
-  const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;
-  if(pendingDel===i){const h=state.hist.splice(i,1)[0];save('hist',state.hist);pendingDel=null;if(h.sid)(await capBySid(h.sid)).forEach(c=>capDel(c.id));renderHist();usage()}
-  else{pendingDel=i;b.textContent='¿Borrar sesión y capturas?';setTimeout(()=>{if(pendingDel===i){pendingDel=null;renderHist()}},3000)}});
-let clearArm=false;
-$('bClear').onclick=async()=>{
-  if(!clearArm){clearArm=true;$('bClear').textContent='Pulsa otra vez para borrar todas las capturas';$('bClear').classList.add('stop');setTimeout(()=>{clearArm=false;$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop')},3000);return}
-  clearArm=false;await capClear();thumbs.clear();state.crosses.forEach(c=>c.cap=null);$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop');renderLaps();usage();
-};
-$('bCsv').onclick=()=>{
-  const rows=[['fecha','piloto','vuelta','tiempo_s']];
-  state.hist.forEach(h=>h.laps.forEach((t,i)=>rows.push([h.d,h.p,i+1,t])));
-  lapList(state.crosses).forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
-  const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vueltas-fpv.csv';a.click();
-};
-// ---------- cámara flotante al hacer scroll ----------
-// Si la cámara está encendida y su sitio sale de pantalla, se queda en miniatura en una esquina (con OSD y puerta).
-const camWrap=$('camWrap');let camVisible=true;
-function setMini(){const on=!!state.stream&&!camVisible;if(on===cam.classList.contains('mini'))return;
-  if(on)camWrap.style.minHeight=camWrap.offsetHeight+'px';cam.classList.toggle('mini',on);if(!on)camWrap.style.minHeight='';applyW();placeMini()}
-new IntersectionObserver(es=>{camVisible=es[0].isIntersecting;setMini()},{threshold:0.25}).observe(camWrap);
-// arrastrar la miniatura con el dedo; un toque sin mover vuelve arriba
-let mDrag=null,mMoved=false,mPos=load('miniPos',null);
-function placeMini(){if(!cam.classList.contains('mini')||!mPos){cam.style.left=cam.style.top='';cam.style.right=cam.style.bottom='';return}
-  const w=cam.offsetWidth,h=cam.offsetHeight,x=Math.max(4,Math.min(innerWidth-w-4,mPos.x*innerWidth)),y=Math.max(4,Math.min(innerHeight-h-4,mPos.y*innerHeight));
-  cam.style.left=x+'px';cam.style.top=y+'px';cam.style.right='auto';cam.style.bottom='auto'}
-// pellizco con dos dedos: cambia el tamaño (ancho guardado en px)
-const ptrs=new Map();let pinch=null,mW=load('miniW',null);
-function applyW(){cam.style.width=cam.classList.contains('mini')&&mW?Math.max(120,Math.min(innerWidth-8,mW))+'px':''}
-cam.addEventListener('pointerdown',e=>{if(!cam.classList.contains('mini'))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});cam.setPointerCapture(e.pointerId);
-  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d0:Math.hypot(a.x-b.x,a.y-b.y),w0:cam.offsetWidth};mDrag=null;mMoved=true;return}
-  const r=cam.getBoundingClientRect();mDrag={dx:e.clientX-r.left,dy:e.clientY-r.top,x0:e.clientX,y0:e.clientY};mMoved=false});
-cam.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];mW=pinch.w0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0;applyW();placeMini();return}
-  if(!mDrag)return;if(Math.hypot(e.clientX-mDrag.x0,e.clientY-mDrag.y0)>8)mMoved=true;if(!mMoved)return;
-  if(!mPos)mPos={};mPos={x:(e.clientX-mDrag.dx)/innerWidth,y:(e.clientY-mDrag.dy)/innerHeight};placeMini()});
-const ptrEnd=e=>{ptrs.delete(e.pointerId);if(pinch&&ptrs.size<2){pinch=null;save('miniW',mW);if(!mPos){const r=cam.getBoundingClientRect();mPos={x:r.left/innerWidth,y:r.top/innerHeight}}save('miniPos',mPos);placeMini()}
-  if(mDrag&&mMoved)save('miniPos',mPos);if(!ptrs.size)mDrag=null};
-cam.addEventListener('pointerup',ptrEnd);cam.addEventListener('pointercancel',ptrEnd);
-cam.addEventListener('click',()=>{if(cam.classList.contains('mini')&&!mMoved)camWrap.scrollIntoView({behavior:'smooth',block:'start'});mMoved=false});
-addEventListener('resize',()=>{applyW();placeMini()});
-setInterval(setMini,500);
 // ---------- versión ----------
 $('ver').textContent='v'+APP_VERSION;$('ver2').textContent='· v'+APP_VERSION;
 $('news').innerHTML=NEWS.map(([v,t])=>'<b>v'+v+'</b> · '+esc(t)).join('<br>');
@@ -193,6 +65,5 @@ on('frame',({frac,sens,pn})=>{
   if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 });
-on('camera-lost',()=>{if(cam.classList.contains('mini'))setMini()});
 initCamera();
 renderLaps();renderHist();armUI();
