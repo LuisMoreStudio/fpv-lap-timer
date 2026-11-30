@@ -241,13 +241,15 @@ $('camSel').addEventListener('change',restart);$('qual').addEventListener('chang
 // ---------- armado / pases ----------
 $('bArm').onclick=()=>{
   if(armed){armed=false}
-  else{armed=true;crosses=[];ignored=0;tLastCross=-1e9;sid='s'+Date.now();renderLaps()}
+  else{armed=true;crosses=[];ignored=0;$('ign').textContent='';tLastCross=-1e9;sid='s'+Date.now();renderLaps()}
   armUI();
 };
 const running=()=>armed&&crosses.length>0;
 function armUI(){const b=$('bArm');b.textContent=armed?'Parar':'Armar';b.className=armed?'stop':''}
 $('bMan').onclick=()=>{if(armed)cross(performance.now(),true,0)};
-$('bUndo').onclick=()=>{const c=crosses.pop();if(c&&c.cap)capDel(c.cap);renderLaps()};
+$('bUndo').onclick=()=>{const c=crosses.pop();if(c&&c.cap)capDel(c.cap);
+  tLastCross=crosses.length?crosses[crosses.length-1].t:-1e9; // sin esto el siguiente pase real podía ignorarse por vuelta mínima
+  renderLaps()};
 
 // ---------- calibración de ruido ----------
 $('bCal').onclick=()=>{calib={until:performance.now()+3000,max:0};$('bCal').textContent='Calibrando… no pases nada';$('bCal').disabled=true};
@@ -322,9 +324,9 @@ function process(ts){
   else if(armed&&frac>=sens&&gfrac<40)cross(ts,false,frac,curC);
   if(running())$('cur').textContent=fmt((pn-crosses[crosses.length-1].t)/1000);
   draw(frac>=sens);
-  if(!msgUntil||pn>msgUntil)$('st').innerHTML=(armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(fps|0)+' fps · '+settingsTxt;
+  if((!msgUntil||pn>msgUntil)&&pn-stT>100&&(stT=pn))$('st').innerHTML=(armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(fps|0)+' fps · '+settingsTxt;
 }
-let msgUntil=0;function flashMsg(t){msgUntil=performance.now()+4000;$('st').innerHTML='<b>'+esc(t)+'</b>'}
+let msgUntil=0,stT=0;function flashMsg(t){msgUntil=performance.now()+4000;$('st').innerHTML='<b>'+esc(t)+'</b>'}
 function cross(ts,manual,pct,curC){
   if(!manual&&ts-tLastCross<+$('minLap').value*1000){if(ts-tLastCross>300)ignored++,$('ign').textContent='· '+ignored+' disparos ignorados por vuelta mínima';return}
   tLastCross=ts;
@@ -377,7 +379,8 @@ $('bTest').onclick=()=>{unlockAudio();const b=$('beep').checked;$('beep').checke
 function say(txt){if(!$('voice').checked||!window.speechSynthesis)return;speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.15;u.volume=Math.min(1,+$('vol').value+0.2);speechSynthesis.speak(u)}
 function draw(hot){
-  const W=ov.width=cam.clientWidth*devicePixelRatio,H=ov.height=cam.clientHeight*devicePixelRatio;
+  const W=Math.round(cam.clientWidth*devicePixelRatio),H=Math.round(cam.clientHeight*devicePixelRatio);
+  if(ov.width!==W)ov.width=W;if(ov.height!==H)ov.height=H; // reasignar el tamaño en cada fotograma reserva el canvas de nuevo
   const r=videoRect(),k=devicePixelRatio;ctx.clearRect(0,0,W,H);
   ctx.lineWidth=3*k;ctx.strokeStyle=hot?'#ff6f59':'#3dffa8';ctx.fillStyle=hot?'rgba(255,111,89,.18)':'rgba(61,255,168,.08)';
   const x=(r.x+roi.x*r.w)*k,y=(r.y+roi.y*r.h)*k,w=roi.w*r.w*k,h=roi.h*r.h*k;
@@ -582,8 +585,9 @@ async function pdfFromHist(h,btn){
 }
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-const APP_VERSION='0.10.0';
+const APP_VERSION='0.10.1';
 const NEWS=[
+ ['0.10.1','Arreglos: deshacer ya no hace que se ignore el siguiente pase, se borra el aviso de disparos ignorados al armar, y menos trabajo por fotograma.'],
  ['0.10.0','Informe PDF de la carrera con tiempos y capturas de cada pase (sesión actual e historial).'],
  ['0.9.0','Versionado de la app y esta sección de novedades.'],
  ['0.8.0','Pellizco para cambiar el tamaño de la cámara flotante; la cámara arranca sola si el permiso ya está concedido.'],

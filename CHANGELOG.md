@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.1 · 30 nov 2026
+- Deshacer un pase ya no hace que el siguiente pase real se ignore por la vuelta mínima.
+- El aviso de "disparos ignorados" se borra al armar una carrera nueva.
+- Menos trabajo por fotograma: la capa de dibujo ya no se redimensiona en cada fotograma y el estado de cabecera se refresca 10 veces por segundo.
+
 ## 0.10.0 · 28 nov 2026
 - Botón "Descargar PDF": informe con piloto, fecha, resumen (vueltas, mejor, media, total), tabla de vueltas y las capturas de cada pase. También desde cada sesión del historial.
 - El historial guarda ahora los pases completos para poder rehacer el informe.
