@@ -5,6 +5,9 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.4 · 30 nov 2026
+- «Probar voz» muestra un diagnóstico visible: número de voces, voz elegida, eventos de la voz y tipo de sesión de audio.
+
 ## 0.10.3 · 30 nov 2026
 - La voz que canta los tiempos ya no se pierde en Safari y Chrome: no cancela y habla seguido, reanuda el motor y elige una voz en español.
 - Nuevo botón "Probar voz" en Sonido y voz. Si el navegador no reproduce la voz, avisa de qué revisar.

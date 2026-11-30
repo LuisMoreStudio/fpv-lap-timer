@@ -65,15 +65,27 @@ export function initAudio(notify) {
     setTimeout(()=>{if(!ac||ac.state!=='running')notify('El navegador no deja sonar el audio: toca la pantalla otra vez y revisa el volumen/silencio')},300)};
   $('bVoiceTest').onclick = () => {
     unlockAudio();
-    if (!window.speechSynthesis) { notify('Este navegador no tiene voz de síntesis'); return; }
+    const info = $('voiceInfo');
+    if (!window.speechSynthesis) { info.textContent = 'Este navegador no tiene voz de síntesis.'; return; }
+    const events = [];
     const wasOn = $('voice').checked;
     $('voice').checked = true;
     const u = say('Prueba de voz. Siete coma cuarenta y dos');
     $('voice').checked = wasOn;
-    let started = false;
-    u.onstart = () => { started = true; };
+    const voices = speechSynthesis.getVoices();
+    const session = navigator.audioSession ? navigator.audioSession.type : 'no disponible';
+    // Diagnóstico visible: en iPhone el evento de inicio puede llegar aunque el interruptor de silencio apague el sonido.
+    const show = () => {
+      const voice = u.voice ? u.voice.name + ' (' + u.voice.lang + ')' : 'la del sistema';
+      info.textContent = 'Voces: ' + voices.length + ' · elegida: ' + voice + ' · eventos: ' + (events.join(', ') || 'ninguno') + ' · sesión de audio: ' + session;
+    };
+    u.onstart = () => { events.push('inicio'); show(); };
+    u.onend = () => { events.push('fin'); show(); };
+    u.onerror = e => { events.push('error ' + e.error); show(); };
+    show();
+    setTimeout(show, 2500);
     setTimeout(() => {
-      if (!started) notify('La voz no ha sonado: revisa el volumen, el interruptor de silencio y que el dispositivo tenga una voz en español');
+      if (!events.includes('inicio')) notify('La voz no ha sonado: revisa el volumen, el interruptor de silencio y que el dispositivo tenga una voz en español');
     }, 2000);
   };
 }
