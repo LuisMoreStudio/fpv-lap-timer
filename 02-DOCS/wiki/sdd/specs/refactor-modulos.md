@@ -6,7 +6,7 @@ tags: [sdd, spec]
 timestamp: 2026-11-30T16:00:00Z
 topic: sdd
 slug: refactor-modulos
-status: approved
+status: clarified
 ---
 
 # Spec — Refactor a piezas independientes (v0.11.0)
@@ -55,7 +55,7 @@ El resultado de referencia es la propia v0.10.1 publicada: la misma pantalla, lo
 ## How it proves it
 1. Los tests de la lógica de vueltas pasan: `node --test tests/`. Cubren tiempos de vuelta, estadísticas, formato de tiempos y quitar un pase.
 2. Una lista de comprobación manual en un móvil real, con las dos versiones y el mismo montaje: activar cámara, marcar puerta, calibrar, armar, 3 pases con el dron o con la mano, un pase manual, deshacer, quitar un pase falso desde el visor, guardar, abrir el historial, CSV, PDF con capturas, miniatura (arrastrar y pellizcar), y sonido y voz.
-3. La medida de fps del OSD, anotada para las dos versiones con la misma calidad.
+3. La medida de fps del OSD, anotada para las dos versiones en el móvil de pista del usuario, cámara trasera, 720p a 60 fps.
 4. Prueba con datos antiguos: cargar en el móvil la app v0.10.1 con una sesión guardada y abrir la v0.11.0 sobre el mismo navegador.
 5. La evidencia queda anotada en `02-DOCS/wiki/sdd/progress/refactor-modulos.md`.
 
@@ -69,13 +69,21 @@ El resultado de referencia es la propia v0.10.1 publicada: la misma pantalla, lo
 - Given la cámara activa y la puerta marcada, When pasan 3 veces por la puerta, Then se registran 3 pases y 2 vueltas con los mismos tiempos que la v0.10.1 en la misma grabación o montaje.
 - Given una sesión con una vuelta falsa, When el usuario quita el pase desde el visor, Then las dos vueltas vecinas se fusionan, igual que en la v0.10.1.
 - Given una sesión guardada, When el usuario descarga el PDF, Then el informe contiene piloto, resumen, tabla de vueltas y capturas, igual que en la v0.10.1.
-- Given la cámara activa, When se mira el OSD a la misma calidad, Then los fps no son menores que los de la v0.10.1 en el mismo móvil.
+- Given la cámara activa en el móvil de pista a 720p y 60 fps, When se mira el OSD, Then los fps no son menores que los de la v0.10.1 en el mismo móvil.
 - Given `node --test tests/`, When se ejecuta, Then todos los tests pasan y cubren la lógica de vueltas.
 - Given el proyecto, When se sirve como sitio estático sin ningún paso de compilación, Then la app funciona entera.
 
 ## Points to clarify
-- **pregunta abierta** — ¿Con qué móvil y qué calidad se toma la medida de fps de referencia? Hace falta fijarlo para que el criterio de fps sea comprobable.
+- **suposición tomada** — la medida de fps de referencia es el móvil de pista del usuario, cámara trasera, 720p a 60 fps. *Base:* respuesta del usuario en `clarify` (2026-11-30). *Riesgo:* si se cambia de móvil, hay que repetir la medida de la v0.10.1.
 - **suposición tomada** — la v0.10.1 estará publicada antes de empezar esta fase. *Base:* decisión del usuario de sacar los arreglos antes. *Riesgo:* si no se publica, hay que repetir la referencia y la fase pierde su comparación limpia.
 - **suposición tomada** — el comportamiento de la detección no se puede cubrir con tests automáticos y se comprueba solo a mano. *Base:* depende de la cámara real. *Riesgo:* una regresión sutil en detección puede pasar la lista y verse solo en pista.
 - **decisión diferida** — probar la detección con una grabación de vídeo guardada en vez de cámara en vivo, para tener una prueba repetible. Es una mejora de herramientas, fuera de esta fase.
 - **área no formulable** — cómo se dividirán las piezas para soportar el modo offline de la Fase 2. Se concreta en `plan`.
+
+## Clarifications
+
+| Fecha | Pregunta | Decisión | Por qué |
+|-------|----------|----------|---------|
+| 2026-11-30 | ¿Con qué móvil y calidad se mide el fps de referencia? | Móvil de pista del usuario, 720p a 60 fps. | Es el montaje real de uso y el valor por defecto de la app. |
+
+Repaso de los puntos tipificados: la suposición de la v0.10.1 publicada se **cumple** (push hecho); la de detección solo manual se **valida** y se mantiene; la grabación de vídeo queda **diferida**; la división para el modo offline sigue **no formulable** y pasa a `plan`.

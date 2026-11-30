@@ -1,0 +1,176 @@
+---
+type: plan
+title: Plan — Refactor a piezas independientes (v0.11.0)
+description: Plan técnico a nivel de estructura para partir la app en módulos ES sin cambiar su comportamiento.
+tags: [sdd, plan]
+timestamp: 2026-11-30T17:00:00Z
+topic: sdd
+slug: refactor-modulos
+status: draft
+---
+
+# Plan — Refactor a piezas independientes (v0.11.0)
+
+> Spec: [../specs/refactor-modulos.md](../specs/refactor-modulos.md) · Constitution: [../constitution.md](../constitution.md) · Status: draft
+> Last updated: 2026-11-30
+
+## 0. Global Constraints
+
+- **Pila:** HTML, CSS y módulos ES nativos (`<script type="module">`). Sin build, sin `npm install` para ejecutar la app. (constitución 1)
+- **Librerías:** ninguna nueva. jsPDF 2.5.1 sigue cargándose del CDN en esta fase; copiarlo a `vendor/` es la Fase 2. (constitución 2)
+- **Comportamiento:** idéntico a la v0.10.1. Ningún cambio de aspecto, algoritmo de detección ni umbral. (spec: goals, non-goals)
+- **Datos guardados:** mismas claves y formatos. `localStorage`: `hist`, `roi`, `miniPos`, `miniW`, `cfg_*`. IndexedDB `fpvlap` versión 1, almacén `caps`, clave `id`, índice `sid`. Sin migraciones.
+- **fps:** no pueden bajar respecto a la v0.10.1 en el móvil de pista, 720p a 60 fps. (constitución 6, spec: clarifications)
+- **Texto de usuario en HTML:** siempre por `esc()`. (constitución 16)
+- **Interfaz:** textos en español. (constitución 19)
+- **Commits:** gitmoji + `vX.Y.Z:`, sin `Co-Authored-By` de IA. (constitución 11, 13)
+- **Versión:** `APP_VERSION`, `NEWS` y `CHANGELOG.md` suben a 0.11.0 al publicar. (constitución 12)
+- **Código nuevo legible:** nombres completos, una instrucción por línea, no JS compactado. (constitución 8)
+
+## 1. Context & constraints
+
+- Criterios de aceptación que condicionan el diseño: spec §Acceptance #1 (datos antiguos), #2 (mismos tiempos), #5 (fps), #6 (tests de lógica de vueltas), #7 (sin build).
+- Hecho en la v0.10.1: arreglos de deshacer, aviso de ignorados y trabajo por fotograma. Esta fase no los repite.
+- Hoy el código vive en un bloque `{ … }` dentro de `index.html` (líneas 160–622), con unas 40 variables compartidas, y ejecuta al cargar. Los módulos también se difieren, así que el momento de arranque no cambia.
+- Fuera de alcance: modo offline, `sw.js`, `vendor/`, modos de carrera, pilotos, circuitos, gráficas.
+
+## 2. Architecture
+
+```text
+index.html ──<script type="module">──> js/app.js          (arranque y cableado)
+                                          │
+        ┌────────────────┬────────────────┼───────────────┬───────────────┐
+        v                v                v               v               v
+   js/camera.js    js/detector.js    js/ui-laps.js   js/ui-history.js  js/minicam.js
+   (cámara)        (detección)       (vueltas+visor) (historial,CSV)   (miniatura)
+        │                │                │               │
+        └──────┬─────────┴───────┬────────┴───────┬───────┘
+               v                 v                v
+          js/state.js       js/settings.js    js/store.js      js/audio.js
+          (estado vivo)     (ajustes, ls)     (IndexedDB)      (sonido y voz)
+               │
+               v
+          js/laps.js ◄── js/overlay.js (OSD)   js/pdf.js (informe)   js/fullscreen.js   js/version.js
+          (PURO, sin DOM)
+```
+
+Responsabilidades (una frase cada una). Todas son INTERNAS; la única EXTERNA es jsPDF por CDN y las APIs del navegador.
+
+| Pieza | Responsabilidad única |
+| --- | --- |
+| `laps.js` | Cálculo puro sobre la lista de pases: tiempos de vuelta, estadísticas, formato, quitar un pase. Sin DOM, sin estado propio. |
+| `state.js` | El estado vivo de la sesión y de la cámara en un solo objeto, más un emisor de eventos mínimo. |
+| `settings.js` | Leer y guardar ajustes y datos pequeños en `localStorage`; valores actuales de los controles. |
+| `store.js` | Capturas en IndexedDB y estimación de espacio. |
+| `camera.js` | Abrir, cortar y reactivar la cámara; lista de cámaras; bloqueo de pantalla; arranque automático. |
+| `detector.js` | Bucle por fotograma: medir movimiento en la puerta, calibrar, búfer de capturas, decidir un pase. No toca el DOM de vueltas. |
+| `audio.js` | Desbloqueo de audio, tonos y voz. |
+| `overlay.js` | Dibujar la puerta y el OSD sobre el vídeo. |
+| `ui-laps.js` | Pintar la tabla de vueltas, miniaturas y el visor de capturas; acciones sobre pases. |
+| `ui-history.js` | Pintar el historial, borrar sesiones, exportar CSV, vaciar capturas. |
+| `minicam.js` | Miniatura flotante: aparecer, arrastrar, pellizcar. |
+| `pdf.js` | Carga perezosa de jsPDF y generación del informe. |
+| `fullscreen.js` | Pantalla completa y aviso de iOS. |
+| `version.js` | `APP_VERSION` y `NEWS`. |
+| `app.js` | Conectar todo: enlazar botones, arrancar y mostrar la versión. |
+
+**La decisión que más importa: un solo objeto de estado compartido, sin importaciones circulares.**
+Hoy `process()` llama a `cross()`, que llama a `renderLaps()` y `sound()`. Con módulos, `detector.js` no importa nada de interfaz: avisa de lo ocurrido con eventos (`state.emit('cross')`) y `app.js` los enlaza con `ui-laps`, `audio` y `overlay`. La dirección de dependencias es siempre hacia abajo en el diagrama: la interfaz depende del núcleo, el núcleo nunca de la interfaz. Se defiende contra la restricción de comportamiento idéntico: el orden de efectos de un pase (marca, sonido, voz, pintar) debe conservarse, y los eventos se emiten de forma síncrona y en ese orden.
+
+Alternativa descartada: pasar callbacks a cada función. Crea acoplamientos ocultos y obliga a tocar muchas firmas. Recomendación: eventos síncronos.
+
+## 3. Interfaces & contracts
+
+```text
+laps.js  (todo puro; los pases son { t: ms, m: bool, pct: number, cap: id|null })
+  fmt(seconds) -> string                     "12.34" o "1:02.34"
+  stats(times[]) -> { best, avg, n, total } | null
+  lapList(crosses[]) -> [{ t: seconds, c: cross, i: index }]
+  removeCross(crosses[], index) -> crosses[]   fusiona las dos vueltas vecinas (devuelve lista nueva)
+
+state.js
+  state: { stream, armed, crosses[], sid, roi, tLastCross, ignored, fps, peak, calib, camLost, pend, ... }
+  on(event, fn) · emit(event, data)          eventos: 'cross', 'lapsChanged', 'camState', 'status'
+
+settings.js
+  lsGet(k) · lsSet(k, v) · load(k, default) · save(k, value)      (a prueba de fallos; no lanzan)
+  setting(name) -> string|number|bool        valor actual del control
+  labels()                                   actualiza las etiquetas de los deslizadores
+
+store.js
+  capPut(c) · capGet(id) · capDel(id) · capBySid(sid) · capClear()   (promesas; nunca rechazan)
+  usage() -> pinta el espacio usado
+
+detector.js
+  start(video) · stop()                      un fotograma por llamada de requestVideoFrameCallback
+  Emite: 'cross' { ts, manual, pct, frame }, 'frameStats' { frac, peak, fps }
+
+audio.js    unlock() · sound(kind) · say(text)
+overlay.js  draw(hot)
+pdf.js      buildPdf(info, crosses, button) · pdfFromHist(h, button)
+```
+
+Contratos que no cambian y que protegen los datos: forma de un pase, de una sesión del historial (`{ d, p, sid, laps[], cx[] }`) y de una captura (`{ id, sid, t, pct, frames[] }`).
+
+## 4. Data model & flow
+
+Sin cambios de datos. Flujo de un pase, que debe conservarse:
+
+```text
+fotograma → detector mide movimiento → supera sensibilidad y filtro global
+          → state.emit('cross') → [1] marcar destello  [2] guardar pase en state.crosses
+          → [3] sonido  [4] voz  [5] ui-laps.renderLaps → [6] overlay en el siguiente fotograma
+captura   → detector guarda 2 fotogramas antes + el del pase + 2 después → store.capPut
+```
+
+Estado vivo (`state`) frente a ajustes (`settings`): lo que se reinicia al armar (pases, `sid`, ignorados) vive en `state`; lo que sobrevive entre sesiones (puerta, sensibilidad, sonido) vive en `settings`.
+
+## 5. Testing strategy
+
+| Criterio de aceptación | Nivel | Qué comprueba | Qué se simula |
+| --- | --- | --- | --- |
+| #6 tests de lógica | unitario, `node --test` | `fmt` (segundos, minutos, ceros), `stats` (mejor, media, vacío), `lapList` (0, 1 y N pases; manual), `removeCross` (pase central, primero y último, que fusiona tiempos) | nada: funciones puras |
+| #2 mismos tiempos | manual en móvil + unitario de `lapList` | tiempos de vuelta idénticos a la v0.10.1 en el mismo montaje | cámara real |
+| #1 datos antiguos | manual | abrir la v0.11.0 sobre un navegador con sesión guardada por la v0.10.1: historial, puerta, ajustes, capturas, PDF | datos reales |
+| #3 quitar pase falso | manual + unitario de `removeCross` | fusión de las dos vueltas | – |
+| #4 PDF | manual | informe con piloto, resumen, tabla y capturas | – |
+| #5 fps | manual | OSD en 720p 60 fps, mismo móvil, anotado en dos versiones | – |
+| #7 sin build | manual | `python3 -m http.server` sirve la app y funciona | – |
+
+Comprobación automática extra, barata: un script que recorre los `import` de `js/` y falla si hay un ciclo o un módulo de núcleo que importa interfaz. Evidencia de todo en `02-DOCS/wiki/sdd/progress/refactor-modulos.md`.
+
+## 6. Sequencing & dependencies
+
+Cada paso deja la app funcionando y se commitea por separado, con una pasada rápida en móvil al final de los pasos 3, 8 y 12. Si un paso falla, se revierte solo ese commit.
+
+1. **Referencia:** el usuario anota los fps de la v0.10.1 en 720p 60 fps y pasa la lista manual. Sin esto no se empieza.
+2. Mover el CSS a `css/app.css` y enlazarlo. Sin riesgo de lógica.
+3. Mover todo el JS tal cual a `js/app.js` y cargarlo con `<script type="module">`. **Un solo módulo, comportamiento idéntico.** Aquí aparece cualquier problema de modo estricto o de carga. Se prueba en móvil.
+4. Añadir `package.json` mínimo (`"type": "module"`, sin dependencias) y `tests/`.
+5. Extraer `laps.js` (puro) con sus tests, y hacer que `buildPdf`, `osd` y `renderLaps` lo usen (elimina la lógica de vueltas repetida).
+6. Extraer `settings.js` y `store.js`.
+7. Extraer `audio.js` y `version.js`.
+8. Crear `state.js` y mover a él las variables compartidas. Prueba en móvil.
+9. Extraer `overlay.js`, `pdf.js` y `fullscreen.js`.
+10. Extraer `camera.js` y `detector.js` (con eventos). Es el paso de mayor riesgo.
+11. Extraer `ui-laps.js`, `ui-history.js` y `minicam.js`.
+12. Dejar `app.js` solo con el cableado. Prueba completa en móvil, medida de fps, datos antiguos.
+13. Script de ciclos de importación, `README.md` (estructura y cómo correr tests), v0.11.0 en `APP_VERSION`, `NEWS` y `CHANGELOG.md`.
+
+Dependencias: 3 antes que todo lo demás; 5 antes que 9 y 11 (usan `laps.js`); 8 antes que 10 y 11; 10 antes que 12. Los pasos 6, 7 y 9 son independientes entre sí.
+
+## 7. Risks & open decisions
+
+| # | Riesgo | Disparador | Impacto | Mitigación |
+| --- | --- | --- | --- | --- |
+| 1 | Regresión sutil en detección que la lista manual no ve | Cambiar el orden de lectura de ajustes, el búfer de capturas o el momento de `prev=null` | Falsos pases o pases perdidos en pista | Mover el código del paso 10 casi sin tocarlo; prueba con cámara real y con el dron o la mano; un commit por paso para poder revertir |
+| 2 | Modo estricto de los módulos rompe código "descuidado" | Variable no declarada o `this` suelto | La app no arranca | El paso 3 lo expone solo, antes de dividir nada. Consola en el móvil o escritorio |
+| 3 | `file://` deja de funcionar | Abrir `index.html` con doble clic | El usuario ve una página en blanco | Documentarlo en el README: servir con `python3 -m http.server` o usar Vercel |
+| 4 | Más lecturas de objeto por fotograma bajan los fps | Acceso a `state.x` en el bucle caliente | Menos fps en móviles modestos | En `detector.js` copiar a variables locales al principio del fotograma; medir fps en el paso 12 |
+| 5 | `package.json` cambia cómo Vercel despliega | Aparece un paso de build | Despliegue roto | Sin `scripts.build` ni dependencias; comprobar el despliegue de vista previa antes de publicar |
+| 6 | Caché del navegador sirve módulos viejos mezclados con nuevos | Actualización a medias en iOS (app en pantalla de inicio) | Errores de importación tras publicar | Vercel entrega los estáticos con revalidación; comprobar en iPhone tras publicar. Si falla, añadir `?v=` a las importaciones |
+| 7 | Ciclos de importación | `detector` importando interfaz | Error de arranque difícil de leer | Dirección de dependencias fija y script de comprobación |
+
+Decisiones abiertas (sin bloquear): ninguna que impida empezar. La carga de jsPDF por CDN se mantiene y se resuelve en la Fase 2.
+
+Decisión registrada en `decisions.md`: eventos síncronos entre núcleo e interfaz, un objeto de estado, sin ciclos.
