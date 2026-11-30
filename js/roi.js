@@ -1,12 +1,12 @@
 // Puerta (zona de detección). Se marca solo en «modo puerta»: pulsa «Marcar puerta», arrastra sobre la imagen y listo.
 // Fuera de ese modo la imagen no captura los dedos: el scroll de la página funciona con normalidad y un toque
 // suelto, o un pellizco, no cambia la puerta (antes un toque la reiniciaba al centro).
-import { $ } from './dom.js';
+import { $, video as v, onVideoReplaced } from './dom.js';
 import { lsGet, save } from './settings.js';
 import { state, on } from './state.js';
 import { videoRect, fitCam } from './overlay.js';
 
-const v = $('v'), cam = $('cam');
+const cam = $('cam');
 const MIN_SIDE = 0.01; // una puerta más pequeña que esto (por ejemplo un toque sin arrastrar) se descarta
 
 export function initRoi() {
@@ -74,6 +74,10 @@ export function initRoi() {
     state.roi = before;
   });
 
-  v.addEventListener('loadedmetadata', fitCam);
-  v.addEventListener('resize', () => { fitCam(); state.prev = null; state.prevG = null; });
+  const bindVideo = el => {
+    el.addEventListener('loadedmetadata', fitCam);
+    el.addEventListener('resize', () => { fitCam(); state.prev = null; state.prevG = null; });
+  };
+  bindVideo(v);
+  onVideoReplaced(bindVideo); // al sustituir el elemento de vídeo, los eventos se enlazan al nuevo
 }

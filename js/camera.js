@@ -1,13 +1,13 @@
 // Cámara: abrir, cortar, reactivar y vigilar que la imagen no se congele.
 // No depende de la interfaz ni del bucle de detección: avisa con eventos de estado
 // ('camera-started', 'camera-stopped', 'camera-lost', 'camera-resume') y quien le interesa los escucha.
-import { $, esc } from './dom.js';
+import { $, esc, video as v, freshVideo, onVideoReplaced } from './dom.js';
 import { lsGet, lsSet } from './settings.js';
 import { state, emit } from './state.js';
 import { audio, unlockAudio } from './audio.js';
 import { flashMsg } from './status.js';
 
-const v = $('v'), cam = $('cam');
+const cam = $('cam');
 
 async function listCams(){
   try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
@@ -30,9 +30,8 @@ async function startCam(){
   try{
     state.stream=await navigator.mediaDevices.getUserMedia(constraints());
     clearTimeout(slow);
-    // Safari conserva el tamaño de dibujo del vídeo anterior si se cambia el flujo sin reiniciar el elemento:
-    // se suelta el flujo viejo y se fuerza un nuevo cálculo de diseño antes de poner el nuevo.
-    v.pause();v.srcObject=null;v.style.display='none';void v.offsetHeight;v.style.display='';
+    // Safari dibuja mal el vídeo si se cambia el flujo en un elemento ya usado (ver freshVideo en dom.js).
+    if(v.srcObject||v.readyState>0)freshVideo(); // elemento nuevo si ya se usó (ver dom.js); v apunta ya al nuevo
     v.srcObject=state.stream;await v.play();
     // Si el navegador o el sistema corta la cámara (aviso de "cámara en uso", otra app, bloqueo de pantalla…), lo detectamos
     state.stream.getVideoTracks().forEach(tr=>{tr.addEventListener('ended',camLostHandler);tr.addEventListener('unmute',resumeVideo)});
@@ -90,7 +89,9 @@ export function initCamera() {
   },1000);
   $('bCam').onclick=()=>{if(state.stream)stopCam();else{if(state.camLost){state.camLost=false;state.msgUntil=0;$('hint').textContent='Pulsa «Marcar puerta» y arrastra sobre la imagen';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
   $('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
-  v.addEventListener('pause',()=>{if(state.stream&&document.visibilityState==='visible')resumeVideo()});
+  const onPause=()=>{if(state.stream&&document.visibilityState==='visible')resumeVideo()};
+  v.addEventListener('pause',onPause);
+  onVideoReplaced(el=>el.addEventListener('pause',onPause));
   document.addEventListener('visibilitychange',async()=>{if(state.stream&&document.visibilityState==='visible'){state.lastFrameAt=performance.now();resumeVideo();try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}});
   if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)listCams();
   // Si el navegador ya tiene concedido el permiso de cámara para este sitio, la cámara arranca sola al abrir la app

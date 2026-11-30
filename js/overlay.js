@@ -1,9 +1,9 @@
 // Dibujo sobre el vídeo: la puerta, el OSD estilo Betaflight y la geometría del vídeo en pantalla.
-import { $ } from './dom.js';
+import { $, video as v } from './dom.js';
 import { fmt, stats, lapList } from './laps.js';
 import { state, running } from './state.js';
 
-const v = $('v'), ov = $('ov'), ctx = ov.getContext('2d'), cam = $('cam');
+const ov = $('ov'), ctx = ov.getContext('2d'), cam = $('cam');
 // Con ?debug en la dirección, el OSD muestra el coste medio de cada fase de un fotograma, en milisegundos.
 const DEBUG = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
 

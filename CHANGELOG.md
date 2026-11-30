@@ -5,6 +5,9 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.17 · 30 nov 2026
+- Margenes negros al cambiar de resolución: el diagnóstico `?debug` mostró que vídeo, recuadro y proporción eran correctos (540×960, 430×764, 0.5625) pero Safari dibujaba la imagen a 9/16 del recuadro, centrada (242×430): trata el vídeo girado como horizontal al encajarlo y luego lo gira. Pasa solo al cambiar el flujo en un elemento de vídeo ya usado. Ahora se crea un elemento nuevo en cada cambio de flujo, como en la primera activación.
+
 ## 0.10.16 · 30 nov 2026
 - El contador de capturas ya no depende solo de la estimación del navegador (que tarda en actualizarse al borrar): muestra «N capturas · X MB» contadas de la propia base de datos y, aparte, lo que cuenta el navegador en total.
 - «Vaciar todas las capturas» comprueba que no queda ninguna; si el borrado normal no funciona, borra y recrea la base entera. Si aun así falla, lo avisa en el botón (antes el error se tragaba en silencio).

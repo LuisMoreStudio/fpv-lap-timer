@@ -5,12 +5,11 @@
 //   'cross-ignored'                      un disparo descartado por la vuelta mínima
 //   'calib-done'    { max, sens }        calibración terminada
 //   'capture-saved'                      una captura se ha guardado en IndexedDB
-import { $ } from './dom.js';
+import { video as v } from './dom.js';
 import { setting } from './settings.js';
 import { state, emit, on } from './state.js';
 import { capPut } from './store.js';
 
-const v = $('v');
 const work = document.createElement('canvas'), wctx = work.getContext('2d', { willReadFrequently: true });
 const glob = document.createElement('canvas'), gctx = glob.getContext('2d', { willReadFrequently: true });
 glob.width = 64; glob.height = 36;
