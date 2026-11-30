@@ -1,0 +1,48 @@
+// Estado vivo compartido por todos los módulos, en un solo objeto, y un emisor de eventos mínimo.
+// Los módulos leen y escriben `state.algo`; no hay variables sueltas compartidas.
+// Dirección de dependencias: la interfaz depende del núcleo, el núcleo no depende de la interfaz;
+// el núcleo avisa de lo que ocurre con eventos (emit) y la interfaz los escucha (on).
+import { load } from './settings.js';
+
+export const state = {
+  // cámara
+  stream: null,
+  wakeLock: null,
+  camLost: false,
+  settingsTxt: '',
+  lastFrameAt: 0,
+  loopGen: 0,
+  stallStage: 0,
+  restarts: [],
+  // puerta y detección
+  roi: load('roi', { x: .4, y: .3, w: .2, h: .4 }),
+  prev: null,
+  prevG: null,
+  fps: 0,
+  fCount: 0,
+  fT: 0,
+  peak: 0,
+  calib: null,
+  pend: null,
+  ringI: 0,
+  capBox: null,
+  // carrera en curso
+  armed: false,
+  crosses: [],
+  sid: null,
+  ignored: 0,
+  tLastCross: -1e9,
+  // historial guardado y mensajes de estado
+  hist: load('hist', []),
+  msgUntil: 0,
+  stT: 0,
+};
+
+const listeners = {};
+export function on(event, fn) {
+  (listeners[event] ||= []).push(fn);
+}
+// Síncrono y en el orden en que se registraron los oyentes: el orden de efectos de un pase depende de ello.
+export function emit(event, data) {
+  (listeners[event] || []).forEach(fn => fn(data));
+}
