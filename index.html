@@ -71,6 +71,10 @@
     <div class="set">
       <label class="chk full"><input type="checkbox" id="osd" checked> OSD sobre la cámara (vuelta, crono, mejor, última)</label>
       <label class="chk full"><input type="checkbox" id="capOn" checked> Guardar capturas de cada pase (5 fotogramas)</label>
+      <label class="full">Poner la cámara en espera si no se usa durante
+        <select id="standby"><option value="0">Nunca</option><option value="1">1 minuto</option><option value="2">2 minutos</option><option value="3" selected>3 minutos</option><option value="5">5 minutos</option><option value="10">10 minutos</option></select>
+        <span>Ahorra batería. Nunca se apaga con la carrera armada. Un toque sobre la imagen la reactiva.</span>
+      </label>
     </div>
   </details>
 </section>

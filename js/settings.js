@@ -16,7 +16,7 @@ export function setting(name) {
 
 // Restaura los ajustes guardados en los controles y los guarda cuando cambian.
 export function initSettings() {
-  ['sens','minLap','pix','pilot','snd','vol','qual'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});
+  ['sens','minLap','pix','pilot','snd','vol','qual','standby'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});
   ['voice','beep','bestSnd','capOn','osd'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>lsSet('cfg_'+k,$(k).checked?'1':'0'))});
   labels();
 }

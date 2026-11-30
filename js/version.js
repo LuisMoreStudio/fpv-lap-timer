@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.11';
+export const APP_VERSION='0.10.12';
 export const NEWS=[
+ ['0.10.12','Espera automática: si no se usa durante unos minutos (ajustable), la cámara se apaga para ahorrar batería; un toque la reactiva. Nunca con la carrera armada.'],
  ['0.10.11','Nueva calidad 540p a 60 fps para ahorrar batería, y el diagnóstico ?debug separa el coste de copiar el vídeo, la puerta y el filtro global.'],
  ['0.10.10','Menos consumo: el vídeo se lee una sola vez por fotograma en lugar de hasta tres; la lectura era el 90 % del coste.'],
  ['0.10.9','Diagnóstico de rendimiento: con ?debug en la dirección el OSD muestra el coste de cada fase del fotograma.'],

@@ -51,6 +51,17 @@ function stopCam(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop())
   $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;emit('camera-stopped');state.wakeLock?.release?.();}
 const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam()}};
 
+// Pone la cámara en espera para ahorrar batería (la pide standby.js). Un toque sobre la imagen la reactiva.
+export function standbyCam() {
+  if (!state.stream) return;
+  stopCam();
+  state.camLost = true; // reutiliza el camino de reactivación con un toque
+  $('hint').style.display = '';
+  $('hint').textContent = 'Cámara en espera para ahorrar batería · toca aquí para reactivarla';
+  state.msgUntil = performance.now() + 600000;
+  $('st').innerHTML = '<b>Cámara en espera</b> para ahorrar batería. Toca la imagen o pulsa Activar cámara.';
+}
+
 // Enlaza los controles de cámara y los vigilantes, y arranca sola si el permiso ya estaba concedido.
 export function initCamera() {
   cam.addEventListener('click',()=>{if(!state.stream&&state.camLost){state.camLost=false;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none';state.msgUntil=0;startCam()}});

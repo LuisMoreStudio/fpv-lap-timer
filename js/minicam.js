@@ -32,4 +32,5 @@ export function initMinicam() {
   addEventListener('resize',()=>{applyW();placeMini()});
   setInterval(setMini,500);
   on('camera-lost', () => { if (cam.classList.contains('mini')) setMini(); });
+  on('camera-stopped', () => { if (cam.classList.contains('mini')) setMini(); });
 }

@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.12 · 30 nov 2026
+- Espera automática de la cámara: si pasan unos minutos sin carrera armada, sin calibrar, sin arrastrar la puerta y sin tocar la pantalla, la cámara se apaga y se suelta el bloqueo de pantalla para ahorrar batería. Un toque sobre la imagen (o «Activar cámara») la reactiva.
+- El tiempo se elige en «Pantalla y capturas»: Nunca, 1, 2, 3 (por defecto), 5 o 10 minutos. Nunca se apaga con la carrera armada.
+
 ## 0.10.11 · 30 nov 2026
 - Nueva calidad de cámara «540p · 60 fps (ahorra batería)»: procesa un 44 % menos de píxeles que 720p.
 - El diagnóstico `?debug` descompone «LEE» en tres partes: copia del vídeo, puerta y filtro global.

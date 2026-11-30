@@ -10,7 +10,8 @@ import { sound, say, initAudio } from './audio.js';
 import { APP_VERSION, NEWS } from './version.js';
 import { state, running, on } from './state.js';
 import { flashMsg } from './status.js';
-import { initCamera } from './camera.js';
+import { initCamera, standbyCam } from './camera.js';
+import { initStandby } from './standby.js';
 import { initDetector } from './detector.js';
 import { draw } from './overlay.js';
 import { initPdf } from './pdf.js';
@@ -66,4 +67,5 @@ on('frame',({frac,sens,pn})=>{
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 });
 initCamera();
+initStandby(standbyCam);
 renderLaps();renderHist();armUI();

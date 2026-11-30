@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 // Módulos de interfaz o de presentación: el núcleo no puede depender de ellos.
 const INTERFAZ = ['app', 'ui-laps', 'ui-history', 'minicam', 'roi', 'overlay', 'pdf', 'fullscreen'];
 // Núcleo: lógica, estado, datos, cámara y detección.
-const NUCLEO = ['laps', 'state', 'settings', 'store', 'dom', 'status', 'audio', 'version', 'camera', 'detector'];
+const NUCLEO = ['laps', 'state', 'settings', 'store', 'dom', 'status', 'audio', 'version', 'camera', 'detector', 'standby'];
 
 export function leerImportaciones(dir) {
   const grafo = {};
