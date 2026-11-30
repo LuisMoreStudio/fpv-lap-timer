@@ -5,6 +5,15 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.11.0 · 30 nov 2026
+Versión que cierra el refactor. Reúne el trabajo de las versiones 0.10.1 a 0.10.17 de abajo, que se probaron una a una en la vista previa, y reorganiza el código.
+- **Estructura:** el código pasa de un `index.html` de 626 líneas con JS compactado a módulos ES en `js/` (un módulo por responsabilidad), CSS en `css/app.css` y `app.js` de 69 líneas. Sin build ni dependencias. El núcleo (lógica, estado, cámara, detección) no depende de la interfaz: se comunican con eventos.
+- **Tests:** 48 tests con `node --test` (lógica de vueltas, estado y eventos, detección con fotogramas simulados, modo puerta, espera automática, almacenamiento, arranque) y `npm run check` para vigilar que no haya ciclos de importación ni núcleo que importe interfaz.
+- **Batería:** espera automática de la cámara (ajustable), procesado a ~15 fps sin carrera armada, una sola lectura del vídeo por fotograma, OSD a 30 fps. Medido con `?debug`: leer el vídeo era el 94 % del coste y no depende de la resolución.
+- **Cámara y puerta:** «Marcar puerta» (el scroll ya no se atasca sobre la imagen y un toque no pierde la puerta), imagen a todo el ancho en vertical, y arreglo de los márgenes negros al cambiar de resolución (Safari dibujaba el vídeo girado a 9/16).
+- **Otros:** aviso fijo si la voz no suena y botón «Probar voz», recuperación de la cámara congelada, historial en tarjetas, botones, campos y desplegables con contraste, contador y borrado de capturas fiables.
+- Datos guardados compatibles: sin cambios de formato.
+
 ## 0.10.17 · 30 nov 2026
 - Margenes negros al cambiar de resolución: el diagnóstico `?debug` mostró que vídeo, recuadro y proporción eran correctos (540×960, 430×764, 0.5625) pero Safari dibujaba la imagen a 9/16 del recuadro, centrada (242×430): trata el vídeo girado como horizontal al encajarlo y luego lo gira. Pasa solo al cambiar el flujo en un elemento de vídeo ya usado. Ahora se crea un elemento nuevo en cada cambio de flujo, como en la primera activación.
 

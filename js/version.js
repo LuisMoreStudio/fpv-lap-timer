@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.17';
+export const APP_VERSION='0.11.0';
 export const NEWS=[
+ ['0.11.0','Código reorganizado en módulos con tests, más ahorro de batería (espera automática, menos lecturas de vídeo), modo «Marcar puerta», aviso si la voz no suena y varios arreglos de cámara, interfaz y capturas.'],
  ['0.10.17','Al cambiar de resolución se crea un elemento de vídeo nuevo: Safari dibujaba la imagen a 9/16 de su recuadro, con márgenes negros.'],
  ['0.10.16','Capturas: el contador muestra cuántas capturas hay de verdad y cuánto ocupan, aparte de lo que cuenta el navegador; el borrado se verifica y avisa si falla.'],
  ['0.10.15','Scroll libre sobre la cámara: la puerta solo se marca con el botón «Marcar puerta». Un toque o un pellizco ya no cambian la puerta.'],

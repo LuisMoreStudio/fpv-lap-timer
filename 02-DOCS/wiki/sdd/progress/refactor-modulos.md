@@ -33,3 +33,13 @@ Criterio AC5: la v0.11.0 debe medir **≥ 48 fps** en las mismas condiciones.
 - T019 `scripts/check-imports.js` + `tests/imports.test.js`: sin ciclos, núcleo sin importar interfaz, todo módulo clasificado. Comprobado también en negativo con módulos malos a propósito.
 - 25 tests en verde, ESLint `no-undef` y `no-unused-vars` limpios.
 - Pendiente: T020 (fps y FULL en móvil con datos antiguos), T021 (README y versión 0.11.0), T022 (cierre y push a main).
+
+## T020 · Evidencia
+- **fps (AC5):** referencia en la v0.10.1, móvil de pista, 720p a 60 fps, OSD: **48–51 fps**. En la vista previa con el refactor: **52–55 fps a 720p** (capturas del usuario con v0.10.9 y v0.10.15) y **60 fps a 540p**. Sin bajada.
+- **Coste por fotograma (`?debug`, iPhone):** `LEE` 13.6 ms → 10.2 ms (una lectura) / 8.5 ms; el resto de fases < 1 ms. Detalle y causa en el CHANGELOG 0.11.0.
+- **Prueba manual en móvil (AC2, AC3, AC4):** el usuario ha ido probando cada versión en la vista previa y confirmó «todo correcto» tras la v0.10.17: carrera, historial, PDF, miniatura, voz, espera, puerta, cambio de resolución y borrado de capturas.
+- **Datos antiguos (AC1):** NO se ha comprobado de forma explícita una sesión guardada por la v0.10.x sobre la v0.11 en el mismo navegador. Las claves de `localStorage` y la base `fpvlap` v1 no cambiaron (tests y README lo fijan).
+- **Tests:** 48 en verde; `npm run check` limpio; ESLint `no-undef` y `no-unused-vars` limpios.
+
+## T021
+- README con estructura, comandos y diagnóstico; CHANGELOG 0.11.0; `APP_VERSION` 0.11.0.
