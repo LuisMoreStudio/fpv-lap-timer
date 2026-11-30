@@ -8,6 +8,12 @@ export function save(k,val){lsSet(k,JSON.stringify(val))}
 export function labels(){$('sensV').textContent=(+$('sens').value).toFixed(1)+' %';$('minLapV').textContent=$('minLap').value+' s';$('pixV').textContent=$('pix').value;$('volV').textContent=Math.round($('vol').value*100)+' %';$('mb').style.left=meterPos(+$('sens').value)+'%'}
 export const meterPos=p=>Math.min(100,Math.sqrt(p/20)*100); // escala raíz: más resolución en valores bajos
 
+// Valor actual de un control de ajustes: booleano si es una casilla, texto en los demás casos.
+export function setting(name) {
+  const el = $(name);
+  return el.type === 'checkbox' ? el.checked : el.value;
+}
+
 // Restaura los ajustes guardados en los controles y los guarda cuando cambian.
 export function initSettings() {
   ['sens','minLap','pix','pilot','snd','vol','qual'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});

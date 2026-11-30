@@ -21,3 +21,9 @@ Criterio AC5: la v0.11.0 debe medir **≥ 48 fps** en las mismas condiciones.
 - `app.js`: 223 usos de variables sueltas reescritos a `state.x` con un analizador de JavaScript (acorn, fuera del proyecto) y no a mano; se comprobó que no hubiese declaraciones con sombra y se arreglaron las asignaciones, que la primera pasada se había saltado.
 - ESLint `no-undef` limpio, 15 tests en verde. Pendiente: SMOKE en navegador y móvil.
 - Versión probada por el usuario hasta ahora: v0.10.7 (interfaz) en la vista previa.
+
+## T011 a T014
+- T011 `overlay.js` (puerta, OSD, geometría del vídeo) y `running` en `state.js`. T012 `pdf.js` y `fullscreen.js`. T013 `camera.js` (eventos `camera-started`, `camera-stopped`, `camera-lost`, `camera-resume`) y `status.js` (`flashMsg`).
+- T014 `detector.js`: bucle, medida de movimiento, calibración, capturas y registro de pases; avisa con `frame`, `cross`, `cross-ignored`, `calib-done`, `capture-saved`. Sin importar interfaz.
+- Rendimiento (fuera del refactor, versiones 0.10.8 a 0.10.11): con `?debug` se midió que leer el vídeo era el 94 % del coste (≈10 ms por fotograma en iPhone, igual a 720p que a 540p: espera de la GPU, no ancho de banda). Reposo a 15 fps y una sola lectura del vídeo por fotograma. El ahorro grande queda para una fase propia de detección en GPU (WebGL), decidida por el usuario después del refactor.
+- Tests: 24 (lógica de vueltas, estado y eventos, arranque en seco y detector con fotogramas simulados).

@@ -15,6 +15,7 @@ export const state = {
   stallStage: 0,
   restarts: [],
   // puerta y detección
+  dragging: false,
   roi: load('roi', { x: .4, y: .3, w: .2, h: .4 }),
   prev: null,
   prevG: null,

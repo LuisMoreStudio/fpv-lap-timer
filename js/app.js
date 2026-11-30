@@ -5,22 +5,18 @@
 import { fmt, stats, lapList, removeCross } from './laps.js';
 import { $, esc } from './dom.js';
 import { lsGet, lsSet, load, save, labels, meterPos, initSettings } from './settings.js';
-import { capPut, capGet, capDel, capBySid, capClear, usage, initStore } from './store.js';
+import { capGet, capDel, capBySid, capClear, usage, initStore } from './store.js';
 import { sound, say, initAudio } from './audio.js';
 import { APP_VERSION, NEWS } from './version.js';
 import { state, running, on } from './state.js';
 import { flashMsg } from './status.js';
 import { initCamera } from './camera.js';
+import { initDetector, crossManual } from './detector.js';
 import { draw, videoRect, fitCam } from './overlay.js';
 import { initPdf, pdfFromHist } from './pdf.js';
 import { initFullscreen } from './fullscreen.js';
 
 const v=$('v'),cam=$('cam');
-const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
-const glob=document.createElement('canvas'),gctx=glob.getContext('2d',{willReadFrequently:true});glob.width=64;glob.height=36;
-// Lienzo intermedio: el vídeo se copia aquí UNA vez por fotograma y de aquí salen la puerta, el filtro global y las capturas.
-// Antes eran hasta tres copias del vídeo por fotograma, y esa lectura era el 90 % del coste (medido con ?debug).
-const full=document.createElement('canvas'),fctx=full.getContext('2d',{willReadFrequently:true});
 
 
 
@@ -36,7 +32,7 @@ $('bArm').onclick=()=>{
   armUI();
 };
 function armUI(){const b=$('bArm');b.textContent=state.armed?'Parar':'Armar';b.className=state.armed?'stop':(state.stream?'pri':'')}
-$('bMan').onclick=()=>{if(state.armed)cross(performance.now(),true,0)};
+$('bMan').onclick=()=>{if(state.armed)crossManual()};
 $('bUndo').onclick=()=>{const c=state.crosses.pop();if(c&&c.cap)capDel(c.cap);
   state.tLastCross=state.crosses.length?state.crosses[state.crosses.length-1].t:-1e9; // sin esto el siguiente pase real podía ignorarse por vuelta mínima
   renderLaps()};
@@ -48,123 +44,12 @@ $('bCal').onclick=()=>{state.calib={until:performance.now()+3000,max:0};$('bCal'
 let drag=null;
 function rel(e){const r=videoRect();const b=cam.getBoundingClientRect();
   return{x:Math.max(0,Math.min(1,(e.clientX-b.left-r.x)/r.w)),y:Math.max(0,Math.min(1,(e.clientY-b.top-r.y)/r.h))}}
-cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;drag=rel(e);cam.setPointerCapture(e.pointerId)});
+cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;drag=rel(e);state.dragging=true;cam.setPointerCapture(e.pointerId)});
 cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   state.roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
-cam.addEventListener('pointerup',()=>{if(!drag)return;drag=null;if(state.roi.w<.01||state.roi.h<.01)state.roi={x:.4,y:.3,w:.2,h:.4};save('roi',state.roi);state.prev=null;$('hint').style.display='none'});
+cam.addEventListener('pointerup',()=>{if(!drag)return;drag=null;state.dragging=false;if(state.roi.w<.01||state.roi.h<.01)state.roi={x:.4,y:.3,w:.2,h:.4};save('roi',state.roi);state.prev=null;$('hint').style.display='none'});
 v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();state.prev=null;state.prevG=null});
 
-// ---------- búfer de fotogramas para capturas ----------
-const RING=3,ring=[],capW=360;
-for(let i=0;i<RING;i++){const c=document.createElement('canvas');ring.push(c)}
-function captureBox(vw,vh){ // zona de la puerta ampliada un 60 % para ver el contexto
-  const cx=(state.roi.x+state.roi.w/2)*vw,cy=(state.roi.y+state.roi.h/2)*vh,w=Math.min(vw,state.roi.w*vw*1.6+40),h=Math.min(vh,state.roi.h*vh*1.6+40);
-  const x=Math.max(0,Math.min(vw-w,cx-w/2)),y=Math.max(0,Math.min(vh-h,cy-h/2));
-  const s=Math.min(1,capW/w);return{x,y,w,h,cw:Math.round(w*s),ch:Math.round(h*s),s}
-}
-function grabTo(c,b){if(c.width!==b.cw)c.width=b.cw;if(c.height!==b.ch)c.height=b.ch;c.getContext('2d').drawImage(full,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
-function copyFrame(src,b,label){
-  const c=document.createElement('canvas');c.width=b.cw;c.height=b.ch;const g=c.getContext('2d');g.drawImage(src,0,0);
-  const vw=v.videoWidth,vh=v.videoHeight;g.strokeStyle='#3dffa8';g.lineWidth=1.5;
-  g.strokeRect((state.roi.x*vw-b.x)*b.s,(state.roi.y*vh-b.y)*b.s,state.roi.w*vw*b.s,state.roi.h*vh*b.s);
-  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,30,16);g.fillStyle='#fff';g.font='11px system-ui';g.fillText(label,4,12);return c
-}
-const toBlob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.82));
-async function finishCapture(p){
-  const blobs=await Promise.all(p.frames.map(toBlob));
-  await capPut({id:p.id,sid:p.sid,t:p.t,pct:p.pct,frames:blobs});
-  renderLaps();usage();
-}
-
-// ---------- bucle de detección ----------
-// Bucle por fotograma. Un error en un fotograma no puede parar el bucle (antes lo dejaba muerto sin avisar),
-// y solo vale la cadena más reciente: rearmLoop() invalida las anteriores para no duplicar el trabajo.
-
-function loop(){
-  if(!state.stream)return;
-  const gen=state.loopGen;
-  const cb=(now,meta)=>{
-    if(gen!==state.loopGen)return;
-    const t=performance.now();
-    state.lastFrameAt=t;
-    // fps reales de la cámara: se cuentan todos los fotogramas, se procesen o no
-    state.fCount++;if(t-state.fT>1000){state.fps=state.fCount*1000/(t-state.fT);state.fCount=0;state.fT=t}
-    // Sin carrera armada, sin calibración y sin captura en curso la detección no se usa:
-    // basta con ~15 fotogramas por segundo para el medidor y la puerta. Ahorra CPU y batería.
-    const idle=!state.armed&&!state.calib&&!state.pend&&!drag; // arrastrar la puerta también cuenta como actividad
-    if(idle&&t-state.lastProcAt<IDLE_FRAME_MS){loop();return}
-    state.lastProcAt=t;
-    try{process(meta&&meta.captureTime?meta.captureTime:now)}catch(e){console.error('Error en el fotograma',e)}
-    state.procMs=state.procMs*0.9+(performance.now()-t)*0.1; // coste medio de procesar un fotograma
-    loop();
-  };
-  if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(cb);else requestAnimationFrame(t=>cb(t,null));
-}
-const IDLE_FRAME_MS=66;
-function rearmLoop(){state.loopGen++;loop()}
-function process(ts){
-  if(!v.videoWidth)return;
-  const pn=performance.now();
-  const vw=v.videoWidth,vh=v.videoHeight;
-  // ROI a resolución casi nativa (máx. 420 px de lado) para no perder drones de pocos píxeles
-  const rw=state.roi.w*vw,rh=state.roi.h*vh,k=Math.min(1,420/Math.max(rw,rh));
-  const sw=Math.max(8,Math.round(rw*k)),sh=Math.max(8,Math.round(rh*k));
-  if(work.width!==sw||work.height!==sh){work.width=sw;work.height=sh;state.prev=null}
-  if(full.width!==vw||full.height!==vh){full.width=vw;full.height=vh}
-  fctx.drawImage(v,0,0);
-  const pa=performance.now();
-  wctx.drawImage(full,state.roi.x*vw,state.roi.y*vh,rw,rh,0,0,sw,sh);
-  const a=wctx.getImageData(0,0,sw,sh).data;
-  const pb=performance.now();
-  gctx.drawImage(full,0,0,vw,vh,0,0,64,36);
-  const g=gctx.getImageData(0,0,64,36).data;
-  const p1=performance.now();
-  // fotograma al búfer de capturas
-  // El búfer de capturas solo hace falta con la carrera armada y las capturas activas (o mientras se acaba una captura).
-  const capturing=(state.armed&&$('capOn').checked)||state.pend;
-  let b=null,curC=null;
-  if(capturing){b=captureBox(vw,vh);state.capBox=b;grabTo(ring[state.ringI],b);curC=ring[state.ringI];state.ringI=(state.ringI+1)%RING}
-  const p2=performance.now();
-  const th=+$('pix').value*3;let ch=0,gch=0;
-  if(state.prev&&state.prev.length===a.length){for(let i=0;i<a.length;i+=4){if(Math.abs(a[i]-state.prev[i])+Math.abs(a[i+1]-state.prev[i+1])+Math.abs(a[i+2]-state.prev[i+2])>th)ch++}}
-  if(state.prevG){for(let i=0;i<g.length;i+=4){if(Math.abs(g[i]-state.prevG[i])+Math.abs(g[i+1]-state.prevG[i+1])+Math.abs(g[i+2]-state.prevG[i+2])>th)gch++}}
-  state.prev=a;state.prevG=g;
-  const p3=performance.now();
-  const frac=ch/(a.length/4)*100,gfrac=gch/(g.length/4)*100,sens=+$('sens').value;
-  state.peak=Math.max(frac,state.peak*0.92);
-  const uiTick=pn-state.uiT>=50; // medidor y crono: 20 veces por segundo bastan
-  if(uiTick){state.uiT=pn;$('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%'}
-  // fotogramas posteriores de una captura en curso
-  if(state.pend){state.pend.frames.push(copyFrame(curC,b,'+'+(state.pend.frames.length-2)));if(state.pend.frames.length>=5){finishCapture(state.pend);state.pend=null}}
-  // calibración
-  if(state.calib){state.calib.max=Math.max(state.calib.max,frac);if(pn>state.calib.until){const s=Math.max(0.1,Math.ceil((state.calib.max*1.6+0.2)*10)/10);$('sens').value=Math.min(20,s);lsSet('cfg_sens',$('sens').value);labels();
-    $('bCal').textContent='Calibrar ruido';$('bCal').disabled=false;flashMsg('Ruido máx. '+state.calib.max.toFixed(2)+' % → sensibilidad '+(+$('sens').value).toFixed(1)+' %');state.calib=null}}
-  else if(state.armed&&frac>=sens&&gfrac<40)cross(ts,false,frac,curC);
-  if(uiTick&&running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
-  const p4=performance.now();
-  if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
-  const p5=performance.now();
-  // desglose del coste por fase (se ve en el OSD con ?debug): lectura del vídeo, búfer de capturas, comparación, lógica, dibujo
-  const pr=state.prof,mix=(k,x)=>{pr[k]=pr[k]*0.9+x*0.1};
-  mix('read',p1-pn);mix('l1',pa-pn);mix('l2',pb-pa);mix('l3',p1-pb);mix('cap',p2-p1);mix('diff',p3-p2);mix('logic',p4-p3);mix('draw',p5-p4);
-  if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
-}
-function cross(ts,manual,pct,curC){
-  if(!manual&&ts-state.tLastCross<+$('minLap').value*1000){if(ts-state.tLastCross>300)state.ignored++,$('ign').textContent='· '+state.ignored+' disparos ignorados por vuelta mínima';return}
-  state.tLastCross=ts;
-  cam.classList.remove('flash');void cam.offsetWidth;cam.classList.add('flash');
-  const c={t:ts,m:manual,pct:+pct.toFixed(2),cap:null};
-  if(!manual&&$('capOn').checked&&curC&&state.capBox&&!state.pend){
-    c.cap=state.sid+'_'+Math.round(ts);
-    const frames=[];for(let i=RING-1;i>=1;i--){const src=ring[(state.ringI-1-i+RING*2)%RING];frames.push(copyFrame(src,state.capBox,'-'+i))}
-    frames.push(copyFrame(curC,state.capBox,'0'));state.pend={id:c.cap,sid: state.sid,t:ts,pct:c.pct,frames};
-  }
-  state.crosses.push(c);
-  if(state.crosses.length===1){sound('start');say('Salida')}
-  else{const laps=lapList(state.crosses),lap=laps[laps.length-1],best=Math.min(...laps.map(l=>l.t));
-    sound(laps.length>1&&lap.t===best&&$('bestSnd').checked?'best':'pass');say(lap.t.toFixed(2).replace('.',' coma '))}
-  renderLaps();
-}
 initAudio(flashMsg);
 initPdf(flashMsg);
 initFullscreen();
@@ -283,9 +168,31 @@ $('news').innerHTML=NEWS.map(([v,t])=>'<b>v'+v+'</b> · '+esc(t)).join('<br>');
 const seenV=lsGet('cfg_seenVersion');if(seenV&&seenV!==APP_VERSION)state.msgUntil=performance.now()+5000,$('st').innerHTML='<b>Actualizada a v'+APP_VERSION+'</b>';lsSet('cfg_seenVersion',APP_VERSION);
 if(lsGet('roi'))$('hint').style.display='none';
 // La cámara avisa con eventos; aquí se enlazan con la interfaz y el bucle de detección.
-on('camera-started',()=>{armUI();rearmLoop()});
+on('camera-started',armUI);
 on('camera-stopped',armUI);
-on('camera-resume',rearmLoop);
+// El núcleo de detección avisa con eventos; aquí se enlazan con la interfaz, el sonido y la voz.
+initDetector();
+on('cross',()=>{
+  cam.classList.remove('flash');void cam.offsetWidth;cam.classList.add('flash');
+  if(state.crosses.length===1){sound('start');say('Salida')}
+  else{const laps=lapList(state.crosses),lap=laps[laps.length-1],best=Math.min(...laps.map(l=>l.t));
+    sound(laps.length>1&&lap.t===best&&$('bestSnd').checked?'best':'pass');say(lap.t.toFixed(2).replace('.',' coma '))}
+  renderLaps();
+});
+on('cross-ignored',()=>{$('ign').textContent='· '+state.ignored+' disparos ignorados por vuelta mínima'});
+on('calib-done',({max,sens})=>{
+  $('sens').value=sens;lsSet('cfg_sens',$('sens').value);labels();
+  $('bCal').textContent='Calibrar ruido';$('bCal').disabled=false;
+  flashMsg('Ruido máx. '+max.toFixed(2)+' % → sensibilidad '+(+$('sens').value).toFixed(1)+' %');
+});
+on('capture-saved',()=>{renderLaps();usage()});
+on('frame',({frac,sens,pn})=>{
+  const uiTick=pn-state.uiT>=50; // medidor y crono: 20 veces por segundo bastan
+  if(uiTick){state.uiT=pn;$('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%'}
+  if(uiTick&&running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
+  if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
+  if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
+});
 on('camera-lost',()=>{if(cam.classList.contains('mini'))setMini()});
 initCamera();
 renderLaps();renderHist();armUI();
