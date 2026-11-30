@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.14 · 30 nov 2026
+- Al cambiar de resolución (mayor o menor) o de cámara, la imagen se quedaba dibujada al tamaño anterior, con márgenes negros. Ahora se reinicia el elemento de vídeo antes de conectar el nuevo flujo y la proporción del recuadro se toma de los datos de la cámara.
+- `?debug` añade una línea con las medidas reales (vídeo, recuadro y proporción) para diagnosticar casos así.
+
 ## 0.10.13 · 30 nov 2026
 - El recuadro de la cámara se ajusta a la proporción real del vídeo en cuanto cambia (resolución, orientación del móvil o cámara), sin depender de que Safari avise.
 - En el móvil en vertical la imagen ocupa todo el ancho de la pantalla, sin las franjas negras laterales que dejaba el tope de altura. En horizontal y en escritorio se mantiene el tope del 78 % de alto.

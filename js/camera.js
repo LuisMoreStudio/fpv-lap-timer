@@ -30,10 +30,15 @@ async function startCam(){
   try{
     state.stream=await navigator.mediaDevices.getUserMedia(constraints());
     clearTimeout(slow);
+    // Safari conserva el tamaño de dibujo del vídeo anterior si se cambia el flujo sin reiniciar el elemento:
+    // se suelta el flujo viejo y se fuerza un nuevo cálculo de diseño antes de poner el nuevo.
+    v.pause();v.srcObject=null;v.style.display='none';void v.offsetHeight;v.style.display='';
     v.srcObject=state.stream;await v.play();
     // Si el navegador o el sistema corta la cámara (aviso de "cámara en uso", otra app, bloqueo de pantalla…), lo detectamos
     state.stream.getVideoTracks().forEach(tr=>{tr.addEventListener('ended',camLostHandler);tr.addEventListener('unmute',resumeVideo)});
     const s=state.stream.getVideoTracks()[0].getSettings();state.settingsTxt=(s.width||'?')+'×'+(s.height||'?')+' @'+Math.round(s.frameRate||0);
+    // la proporción del recuadro sale ya de los datos de la cámara, sin esperar a que el elemento de vídeo la anuncie
+    if(s.width&&s.height)cam.style.setProperty('--ar',(s.width/s.height).toFixed(4));
     $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
     $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;$('camNote').hidden=true;
     try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
