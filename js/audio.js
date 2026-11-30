@@ -30,12 +30,50 @@ export function sound(kind){
   else if(s==='double'){tone(1400,0,0.12,'square',V*0.45);tone(1900,0.14,0.16,'square',V*0.45)}
   else if(s==='siren')tone(900,0,0.35,'sawtooth',V*0.35,2400);
 }
-export function say(txt){if(!$('voice').checked||!window.speechSynthesis)return;speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.15;u.volume=Math.min(1,+$('vol').value+0.2);speechSynthesis.speak(u)}
+// Voz en español: prefiere es-ES, si no cualquier voz es-*, y si no deja la del sistema.
+function spanishVoice() {
+  const voices = speechSynthesis.getVoices();
+  return voices.find(v => v.lang === 'es-ES')
+    || voices.find(v => v.lang.toLowerCase().startsWith('es'))
+    || null;
+}
+
+// Canta un texto. Devuelve la frase (para saber si empieza a sonar) o null si no se puede hablar.
+// Safari y Chrome pierden la frase si speak() va pegado a cancel(), y el motor puede quedarse en pausa:
+// por eso solo se cancela si hay algo hablando, se reanuda y se espera un instante tras cancelar.
+export function say(txt) {
+  if (!$('voice').checked || !window.speechSynthesis) return null;
+  const synth = speechSynthesis;
+  const mustCancel = synth.speaking || synth.pending;
+  if (mustCancel) synth.cancel();
+  synth.resume();
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = 'es-ES';
+  const voice = spanishVoice();
+  if (voice) u.voice = voice;
+  u.rate = 1.15;
+  u.volume = Math.min(1, +$('vol').value + 0.2);
+  if (mustCancel) setTimeout(() => synth.speak(u), 60);
+  else synth.speak(u);
+  return u;
+}
 
 // Registra el desbloqueo en el primer toque y el botón «Probar». notify(texto) muestra un aviso en pantalla.
 export function initAudio(notify) {
   ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
   $('bTest').onclick=()=>{unlockAudio();const b=$('beep').checked;$('beep').checked=true;sound('pass');$('beep').checked=b;
     setTimeout(()=>{if(!ac||ac.state!=='running')notify('El navegador no deja sonar el audio: toca la pantalla otra vez y revisa el volumen/silencio')},300)};
+  $('bVoiceTest').onclick = () => {
+    unlockAudio();
+    if (!window.speechSynthesis) { notify('Este navegador no tiene voz de síntesis'); return; }
+    const wasOn = $('voice').checked;
+    $('voice').checked = true;
+    const u = say('Prueba de voz. Siete coma cuarenta y dos');
+    $('voice').checked = wasOn;
+    let started = false;
+    u.onstart = () => { started = true; };
+    setTimeout(() => {
+      if (!started) notify('La voz no ha sonado: revisa el volumen, el interruptor de silencio y que el dispositivo tenga una voz en español');
+    }, 2000);
+  };
 }

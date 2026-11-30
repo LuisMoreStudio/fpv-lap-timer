@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.3 · 30 nov 2026
+- La voz que canta los tiempos ya no se pierde en Safari y Chrome: no cancela y habla seguido, reanuda el motor y elige una voz en español.
+- Nuevo botón "Probar voz" en Sonido y voz. Si el navegador no reproduce la voz, avisa de qué revisar.
+
 ## 0.10.2 · 30 nov 2026
 - El historial ya no se corta en pantallas estrechas: cada sesión es una tarjeta con fecha, piloto, vueltas, mejor, media y los botones Capturas, PDF y Borrar siempre visibles.
 - Los ajustes están agrupados en Detección (abierto), Sonido y voz, y Pantalla y capturas. El piloto queda junto a la cámara.
