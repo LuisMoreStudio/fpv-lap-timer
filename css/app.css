@@ -7,6 +7,8 @@ h1{font-size:18px;margin:0;font-weight:700;flex:none}
 .st{font-size:13px;color:var(--dim);text-align:right}
 .st b{color:var(--acc)}
 .cam{--ar:1.7778;position:relative;background:#000;aspect-ratio:var(--ar);width:min(100%,calc(78vh * var(--ar)));margin:0 auto;overflow:hidden;touch-action:none}
+/* Móvil en vertical: la imagen ocupa todo el ancho (sin franjas negras a los lados); el tope de 78 % de alto sigue en horizontal y en escritorio */
+@media(max-width:899px) and (orientation:portrait){.cam{width:100%}}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cam .hint{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 .cam.mini{position:fixed;z-index:8;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(42vw,300px,calc(34vh * var(--ar)));margin:0;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.15);cursor:pointer}

@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.13 · 30 nov 2026
+- El recuadro de la cámara se ajusta a la proporción real del vídeo en cuanto cambia (resolución, orientación del móvil o cámara), sin depender de que Safari avise.
+- En el móvil en vertical la imagen ocupa todo el ancho de la pantalla, sin las franjas negras laterales que dejaba el tope de altura. En horizontal y en escritorio se mantiene el tope del 78 % de alto.
+
 ## 0.10.12 · 30 nov 2026
 - Espera automática de la cámara: si pasan unos minutos sin carrera armada, sin calibrar, sin arrastrar la puerta y sin tocar la pantalla, la cámara se apaga y se suelta el bloqueo de pantalla para ahorrar batería. Un toque sobre la imagen (o «Activar cámara») la reactiva.
 - El tiempo se elige en «Pantalla y capturas»: Nunca, 1, 2, 3 (por defecto), 5 o 10 minutos. Nunca se apaga con la carrera armada.

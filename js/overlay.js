@@ -7,7 +7,12 @@ const v = $('v'), ov = $('ov'), ctx = ov.getContext('2d'), cam = $('cam');
 // Con ?debug en la dirección, el OSD muestra el coste medio de cada fase de un fotograma, en milisegundos.
 const DEBUG = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
 
-export function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('--ar',(v.videoWidth/v.videoHeight).toFixed(4))}
+// Ajusta el recuadro de la cámara a la proporción real del vídeo. Solo escribe si cambia, así que se puede llamar a menudo.
+export function fitCam(){
+  if(!(v.videoWidth&&v.videoHeight))return;
+  const ar=(v.videoWidth/v.videoHeight).toFixed(4);
+  if(cam.style.getPropertyValue('--ar')!==ar)cam.style.setProperty('--ar',ar);
+}
 export function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
   const s=Math.min(W/vw,H/vh);return{w:vw*s,h:vh*s,x:(W-vw*s)/2,y:(H-vh*s)/2}}
 export function draw(hot){

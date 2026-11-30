@@ -13,7 +13,7 @@ import { flashMsg } from './status.js';
 import { initCamera, standbyCam } from './camera.js';
 import { initStandby } from './standby.js';
 import { initDetector } from './detector.js';
-import { draw } from './overlay.js';
+import { draw, fitCam } from './overlay.js';
 import { initPdf } from './pdf.js';
 import { initFullscreen } from './fullscreen.js';
 import { armUI, renderLaps } from './ui-laps.js';
@@ -61,7 +61,7 @@ on('calib-done',({max,sens})=>{
 on('capture-saved',()=>{renderLaps();usage()});
 on('frame',({frac,sens,pn})=>{
   const uiTick=pn-state.uiT>=50; // medidor y crono: 20 veces por segundo bastan
-  if(uiTick){state.uiT=pn;$('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%'}
+  if(uiTick){state.uiT=pn;$('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%';fitCam()} // fitCam: el recuadro sigue al vídeo aunque Safari no avise del cambio de tamaño
   if(uiTick&&running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
   if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
