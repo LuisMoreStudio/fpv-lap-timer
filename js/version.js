@@ -1,0 +1,20 @@
+// ---------- versión ----------
+// Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
+export const APP_VERSION='0.10.2';
+export const NEWS=[
+ ['0.10.2','Interfaz: el historial ya no se corta en pantallas estrechas (tarjetas con botones visibles) y los ajustes están agrupados en Detección, Sonido y voz, y Pantalla y capturas.'],
+ ['0.10.1','Arreglos: deshacer ya no hace que se ignore el siguiente pase, se borra el aviso de disparos ignorados al armar, y menos trabajo por fotograma.'],
+ ['0.10.0','Informe PDF de la carrera con tiempos y capturas de cada pase (sesión actual e historial).'],
+ ['0.9.0','Versionado de la app y esta sección de novedades.'],
+ ['0.8.0','Pellizco para cambiar el tamaño de la cámara flotante; la cámara arranca sola si el permiso ya está concedido.'],
+ ['0.7.0','Cámara flotante arrastrable con el dedo.'],
+ ['0.6.1','Reactivar la cámara si el navegador la corta, sin perder las vueltas.'],
+ ['0.6.0','Cámara flotante en miniatura al hacer scroll.'],
+ ['0.5.0','Estadísticas de visitas (Vercel Analytics).'],
+ ['0.4.2','Arreglo del sonido en móvil.'],
+ ['0.4.1','Ajustes del OSD.'],
+ ['0.4.0','OSD estilo Betaflight sobre la cámara.'],
+ ['0.3.0','Capturas de cada pase, detección fina, selector de cámara, sonidos y pantalla completa.'],
+ ['0.2.0','Visor más grande con la proporción real del vídeo.'],
+ ['0.1.1','Avisos claros del permiso de cámara.'],
+ ['0.1.0','Primera versión.']];

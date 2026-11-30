@@ -3,39 +3,21 @@
    para drones pequeños. Cada pase guarda 5 fotogramas (2 antes, el del disparo, 2 después) en IndexedDB.
    Las vueltas salen de la lista de pases: quitar un pase falso fusiona las dos vueltas afectadas. */
 import { fmt, stats, lapList, removeCross } from './laps.js';
+import { $, esc } from './dom.js';
+import { lsGet, lsSet, load, save, labels, meterPos, initSettings } from './settings.js';
+import { capPut, capGet, capDel, capBySid, capClear, usage, initStore } from './store.js';
+import { audio, unlockAudio, sound, say, initAudio } from './audio.js';
+import { APP_VERSION, NEWS } from './version.js';
 
-const $=id=>document.getElementById(id);
 const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d'),cam=$('cam');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
 const glob=document.createElement('canvas'),gctx=glob.getContext('2d',{willReadFrequently:true});glob.width=64;glob.height=36;
 let stream=null,roi=load('roi',{x:.4,y:.3,w:.2,h:.4}),prev=null,prevG=null,armed=false;
-let crosses=[],sid=null,fps=0,fCount=0,fT=0,wakeLock=null,ac=null,ignored=0,tLastCross=-1e9,peak=0,calib=null,settingsTxt='';
+let crosses=[],sid=null,fps=0,fCount=0,fT=0,wakeLock=null,ignored=0,tLastCross=-1e9,peak=0,calib=null,settingsTxt='';
 let hist=load('hist',[]);
-// ---------- ajustes recordados ----------
-['sens','minLap','pix','pilot','snd','vol','qual'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).value=s;$(k).addEventListener('input',()=>{lsSet('cfg_'+k,$(k).value);labels()})});
-['voice','beep','bestSnd','capOn','osd'].forEach(k=>{const s=lsGet('cfg_'+k);if(s!==null)$(k).checked=s==='1';$(k).addEventListener('change',()=>lsSet('cfg_'+k,$(k).checked?'1':'0'))});
-function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function lsSet(k,val){try{localStorage.setItem(k,val)}catch(e){}}
-function load(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d}catch(e){return d}}
-function save(k,val){lsSet(k,JSON.stringify(val))}
-function labels(){$('sensV').textContent=(+$('sens').value).toFixed(1)+' %';$('minLapV').textContent=$('minLap').value+' s';$('pixV').textContent=$('pix').value;$('volV').textContent=Math.round($('vol').value*100)+' %';$('mb').style.left=meterPos(+$('sens').value)+'%'}
-const meterPos=p=>Math.min(100,Math.sqrt(p/20)*100); // escala raíz: más resolución en valores bajos
-labels();
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+initSettings();
 
-// ---------- IndexedDB para capturas ----------
-let dbP=null;
-function db(){if(!dbP)dbP=new Promise((res,rej)=>{const r=indexedDB.open('fpvlap',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('caps',{keyPath:'id'});s.createIndex('sid','sid')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return dbP}
-async function dbDo(mode,fn){const d=await db();return new Promise((res,rej)=>{const tx=d.transaction('caps',mode);const st=tx.objectStore('caps');const out=fn(st);tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);tx.onerror=()=>rej(tx.error)})}
-const capPut=c=>dbDo('readwrite',s=>s.put(c)).catch(()=>{});
-const capGet=id=>dbDo('readonly',s=>s.get(id)).catch(()=>null);
-const capDel=id=>dbDo('readwrite',s=>s.delete(id)).catch(()=>{});
-const capBySid=id=>dbDo('readonly',s=>s.index('sid').getAll(id)).catch(()=>[]);
-const capClear=()=>dbDo('readwrite',s=>s.clear()).catch(()=>{});
-try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-async function usage(){try{const e=await navigator.storage.estimate();$('usage').textContent='· '+(e.usage/1048576).toFixed(1)+' MB usados en este navegador'}catch(e){}}
-usage();
-
+initStore();
 // ---------- cámara ----------
 async function listCams(){
   try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
@@ -188,41 +170,7 @@ function cross(ts,manual,pct,curC){
     sound(laps.length>1&&lap.t===best&&$('bestSnd').checked?'best':'pass');say(lap.t.toFixed(2).replace('.',' coma '))}
   renderLaps();
 }
-// ---------- sonidos ----------
-function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
-// Desbloqueo de audio en el primer toque: iOS/Android solo dejan sonar si se activa dentro de un gesto,
-// y en iPhone el interruptor de silencio apaga Web Audio salvo que la sesión sea de "reproducción".
-let unlocked=false,keepAlive=null;
-function silentWav(){const n=800,b=new ArrayBuffer(44+n*2),d=new DataView(b);const w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
-  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,16000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
-  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-function unlockAudio(){
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  audio();
-  if(ac){try{const bf=ac.createBuffer(1,1,22050),sr=ac.createBufferSource();sr.buffer=bf;sr.connect(ac.destination);sr.start(0)}catch(e){}}
-  if(!keepAlive){try{keepAlive=new Audio(silentWav());keepAlive.loop=true;keepAlive.setAttribute('playsinline','');keepAlive.volume=0.01}catch(e){}}
-  if(keepAlive&&keepAlive.paused)keepAlive.play().catch(()=>{});
-  if(!unlocked&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-  unlocked=true;
-}
-['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
-function tone(f,start,dur,type,vol,f2){const o=ac.createOscillator(),gn=ac.createGain(),t0=ac.currentTime+start;
-  o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
-  gn.gain.setValueAtTime(0.0001,t0);gn.gain.exponentialRampToValueAtTime(vol,t0+0.005);gn.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
-  o.connect(gn).connect(ac.destination);o.start(t0);o.stop(t0+dur+0.02)}
-function sound(kind){
-  if(!$('beep').checked)return;audio();if(!ac)return;const V=+$('vol').value,s=$('snd').value;
-  if(kind==='best'){[1047,1319,1568,2093].forEach((f,i)=>tone(f,i*0.08,0.14,'triangle',V*0.8));return}
-  if(kind==='start'){tone(660,0,0.15,'sine',V*0.7);tone(990,0.17,0.2,'sine',V*0.7);return}
-  if(s==='click')tone(1800,0,0.05,'sine',V*0.5);
-  else if(s==='beep')tone(1320,0,0.18,'sine',V*0.8);
-  else if(s==='double'){tone(1400,0,0.12,'square',V*0.45);tone(1900,0.14,0.16,'square',V*0.45)}
-  else if(s==='siren')tone(900,0,0.35,'sawtooth',V*0.35,2400);
-}
-$('bTest').onclick=()=>{unlockAudio();const b=$('beep').checked;$('beep').checked=true;sound('pass');$('beep').checked=b;
-  setTimeout(()=>{if(!ac||ac.state!=='running')flashMsg('El navegador no deja sonar el audio: toca la pantalla otra vez y revisa el volumen/silencio')},300)};
-function say(txt){if(!$('voice').checked||!window.speechSynthesis)return;speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt);u.lang='es-ES';u.rate=1.15;u.volume=Math.min(1,+$('vol').value+0.2);speechSynthesis.speak(u)}
+initAudio(flashMsg);
 function draw(hot){
   const W=Math.round(cam.clientWidth*devicePixelRatio),H=Math.round(cam.clientHeight*devicePixelRatio);
   if(ov.width!==W)ov.width=W;if(ov.height!==H)ov.height=H; // reasignar el tamaño en cada fotograma reserva el canvas de nuevo
@@ -430,25 +378,6 @@ async function pdfFromHist(h,btn){
   buildPdf({pilot:h.p,date:new Date(h.d)},cx,btn);
 }
 // ---------- versión ----------
-// Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-const APP_VERSION='0.10.2';
-const NEWS=[
- ['0.10.2','Interfaz: el historial ya no se corta en pantallas estrechas (tarjetas con botones visibles) y los ajustes están agrupados en Detección, Sonido y voz, y Pantalla y capturas.'],
- ['0.10.1','Arreglos: deshacer ya no hace que se ignore el siguiente pase, se borra el aviso de disparos ignorados al armar, y menos trabajo por fotograma.'],
- ['0.10.0','Informe PDF de la carrera con tiempos y capturas de cada pase (sesión actual e historial).'],
- ['0.9.0','Versionado de la app y esta sección de novedades.'],
- ['0.8.0','Pellizco para cambiar el tamaño de la cámara flotante; la cámara arranca sola si el permiso ya está concedido.'],
- ['0.7.0','Cámara flotante arrastrable con el dedo.'],
- ['0.6.1','Reactivar la cámara si el navegador la corta, sin perder las vueltas.'],
- ['0.6.0','Cámara flotante en miniatura al hacer scroll.'],
- ['0.5.0','Estadísticas de visitas (Vercel Analytics).'],
- ['0.4.2','Arreglo del sonido en móvil.'],
- ['0.4.1','Ajustes del OSD.'],
- ['0.4.0','OSD estilo Betaflight sobre la cámara.'],
- ['0.3.0','Capturas de cada pase, detección fina, selector de cámara, sonidos y pantalla completa.'],
- ['0.2.0','Visor más grande con la proporción real del vídeo.'],
- ['0.1.1','Avisos claros del permiso de cámara.'],
- ['0.1.0','Primera versión.']];
 $('ver').textContent='v'+APP_VERSION;$('ver2').textContent='· v'+APP_VERSION;
 $('news').innerHTML=NEWS.map(([v,t])=>'<b>v'+v+'</b> · '+esc(t)).join('<br>');
 const seenV=lsGet('cfg_seenVersion');if(seenV&&seenV!==APP_VERSION)msgUntil=performance.now()+5000,$('st').innerHTML='<b>Actualizada a v'+APP_VERSION+'</b>';lsSet('cfg_seenVersion',APP_VERSION);

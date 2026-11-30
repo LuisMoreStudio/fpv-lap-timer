@@ -9,5 +9,9 @@
 
 Criterio AC5: la v0.11.0 debe medir **≥ 48 fps** en las mismas condiciones.
 
-## Hecho (sin probar en navegador)
-- T002, T003, T004, T005, T006 commiteadas en local.
+## Hecho
+- T002 a T006: CSS y JS fuera de index.html, `laps.js` con 12 tests.
+- v0.10.2 (interfaz) insertada antes del refactor; la referencia de comparación pasa a la v0.10.2.
+- T007 a T009: `settings.js`, `store.js`, `audio.js`, `version.js`, más `dom.js` (no estaba en el plan: `$` y `esc` los usan todos los módulos).
+- Comprobado por máquina: ESLint `no-undef` limpio, `npm test` 12/12, ejecución en seco de los módulos con un DOM simulado.
+- Comprobado por el usuario en navegador: carga de la página con módulos (T003) con cámara virtual de escritorio. Pendiente: T007 a T009 en navegador y móvil.
