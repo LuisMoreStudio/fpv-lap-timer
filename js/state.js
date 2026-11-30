@@ -46,3 +46,6 @@ export function on(event, fn) {
 export function emit(event, data) {
   (listeners[event] || []).forEach(fn => fn(data));
 }
+
+// Hay una carrera en marcha: armada y con la salida ya dada.
+export const running = () => state.armed && state.crosses.length > 0;
