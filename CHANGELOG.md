@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.6 · 30 nov 2026
+- Si la imagen de la cámara se congela, la app lo detecta: a los 2 s reintenta reproducir y a los 5 s reinicia la cámara. La carrera sigue armada y los pases se conservan.
+- Un error en un solo fotograma ya no deja la detección, el OSD y el contador parados para siempre.
+- El vídeo pausado por el sistema (aviso, llamada, bloqueo breve) se reanuda al volver o al desmutearse la cámara.
+
 ## 0.10.5 · 30 nov 2026
 - Si la voz no suena (modo silencio del iPhone, sin volumen o sin voz en español), aparece un aviso fijo arriba con lo que hay que revisar. Se oculta solo cuando la voz vuelve a sonar.
 - «Probar voz» dice si la voz funciona o no, en vez de mostrar datos técnicos.
