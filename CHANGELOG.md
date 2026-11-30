@@ -5,6 +5,9 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.10 · 30 nov 2026
+- Menos CPU y batería: el diagnóstico `?debug` mostró que leer el vídeo era el 94 % del coste de un fotograma (13.6 de 14.5 ms en iPhone). Ahora el vídeo se copia una sola vez por fotograma a un lienzo intermedio y de ahí salen la puerta, el filtro global y las capturas, en lugar de hasta tres copias.
+
 ## 0.10.9 · 30 nov 2026
 - Diagnóstico de rendimiento: si la dirección acaba en `?debug`, el OSD añade una línea amarilla con el coste medio, en ms, de cada fase del fotograma (lee el vídeo, búfer de capturas, comparación, lógica y dibujo). Sin `?debug` no se ve nada.
 

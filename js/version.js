@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.9';
+export const APP_VERSION='0.10.10';
 export const NEWS=[
+ ['0.10.10','Menos consumo: el vídeo se lee una sola vez por fotograma en lugar de hasta tres; la lectura era el 90 % del coste.'],
  ['0.10.9','Diagnóstico de rendimiento: con ?debug en la dirección el OSD muestra el coste de cada fase del fotograma.'],
  ['0.10.8','Menos consumo: sin carrera armada la app procesa unos 15 fotogramas por segundo, el OSD se redibuja a 30 y el búfer de capturas solo trabaja con la carrera armada. El OSD muestra el coste por fotograma en ms.'],
  ['0.10.7','Botones, campos y desplegables con contorno claro; la acción principal destaca; los botones desactivados explican por qué; borrar se distingue en rojo.'],

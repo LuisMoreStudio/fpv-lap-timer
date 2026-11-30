@@ -18,6 +18,9 @@ import { initFullscreen } from './fullscreen.js';
 const v=$('v'),cam=$('cam');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
 const glob=document.createElement('canvas'),gctx=glob.getContext('2d',{willReadFrequently:true});glob.width=64;glob.height=36;
+// Lienzo intermedio: el vídeo se copia aquí UNA vez por fotograma y de aquí salen la puerta, el filtro global y las capturas.
+// Antes eran hasta tres copias del vídeo por fotograma, y esa lectura era el 90 % del coste (medido con ?debug).
+const full=document.createElement('canvas'),fctx=full.getContext('2d',{willReadFrequently:true});
 
 
 
@@ -59,7 +62,7 @@ function captureBox(vw,vh){ // zona de la puerta ampliada un 60 % para ver el co
   const x=Math.max(0,Math.min(vw-w,cx-w/2)),y=Math.max(0,Math.min(vh-h,cy-h/2));
   const s=Math.min(1,capW/w);return{x,y,w,h,cw:Math.round(w*s),ch:Math.round(h*s),s}
 }
-function grabTo(c,b){if(c.width!==b.cw)c.width=b.cw;if(c.height!==b.ch)c.height=b.ch;c.getContext('2d').drawImage(v,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
+function grabTo(c,b){if(c.width!==b.cw)c.width=b.cw;if(c.height!==b.ch)c.height=b.ch;c.getContext('2d').drawImage(full,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
 function copyFrame(src,b,label){
   const c=document.createElement('canvas');c.width=b.cw;c.height=b.ch;const g=c.getContext('2d');g.drawImage(src,0,0);
   const vw=v.videoWidth,vh=v.videoHeight;g.strokeStyle='#3dffa8';g.lineWidth=1.5;
@@ -107,9 +110,11 @@ function process(ts){
   const rw=state.roi.w*vw,rh=state.roi.h*vh,k=Math.min(1,420/Math.max(rw,rh));
   const sw=Math.max(8,Math.round(rw*k)),sh=Math.max(8,Math.round(rh*k));
   if(work.width!==sw||work.height!==sh){work.width=sw;work.height=sh;state.prev=null}
-  wctx.drawImage(v,state.roi.x*vw,state.roi.y*vh,rw,rh,0,0,sw,sh);
+  if(full.width!==vw||full.height!==vh){full.width=vw;full.height=vh}
+  fctx.drawImage(v,0,0);
+  wctx.drawImage(full,state.roi.x*vw,state.roi.y*vh,rw,rh,0,0,sw,sh);
   const a=wctx.getImageData(0,0,sw,sh).data;
-  gctx.drawImage(v,0,0,vw,vh,0,0,64,36);
+  gctx.drawImage(full,0,0,vw,vh,0,0,64,36);
   const g=gctx.getImageData(0,0,64,36).data;
   const p1=performance.now();
   // fotograma al búfer de capturas
