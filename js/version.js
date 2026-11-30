@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.4';
+export const APP_VERSION='0.10.5';
 export const NEWS=[
+ ['0.10.5','Aviso fijo cuando la voz no suena (modo silencio, sin volumen o sin voz en español) y «Probar voz» dice si funciona.'],
  ['0.10.4','«Probar voz» muestra un diagnóstico en pantalla (voces, voz elegida, eventos y sesión de audio) para saber por qué no suena.'],
  ['0.10.3','Voz: la frase ya no se pierde en Safari y Chrome, usa una voz en español y hay un botón «Probar voz» que avisa si no suena.'],
  ['0.10.2','Interfaz: el historial ya no se corta en pantallas estrechas (tarjetas con botones visibles) y los ajustes están agrupados en Detección, Sonido y voz, y Pantalla y capturas.'],

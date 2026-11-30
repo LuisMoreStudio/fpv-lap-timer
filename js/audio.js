@@ -38,7 +38,34 @@ function spanishVoice() {
     || null;
 }
 
-// Canta un texto. Devuelve la frase (para saber si empieza a sonar) o null si no se puede hablar.
+// Una frase real tarda como mínimo unos milisegundos por letra. Si Safari la da por terminada mucho antes,
+// no ha producido sonido: el móvil está en silencio (interruptor lateral), sin volumen o sin voz descargada.
+const MIN_MS_BASE = 100;
+const MIN_MS_PER_CHAR = 20;
+
+// Muestra u oculta el aviso fijo de «la voz no suena» y actualiza la línea de «Probar voz».
+function reportVoice(works) {
+  $('audioWarn').hidden = works;
+  $('voiceInfo').textContent = works
+    ? 'La voz suena correctamente.'
+    : 'La voz no suena. Revisa el modo silencio, el volumen y que haya una voz en español.';
+}
+
+// Vigila una frase: si termina demasiado rápido, avisa. Los cortes que hacemos nosotros (cancel) no cuentan.
+function watchVoice(u, text) {
+  let startedAt = 0;
+  u.addEventListener('start', () => { startedAt = performance.now(); });
+  u.addEventListener('end', () => {
+    if (!startedAt) return;
+    reportVoice(performance.now() - startedAt >= MIN_MS_BASE + MIN_MS_PER_CHAR * text.length);
+  });
+  u.addEventListener('error', e => {
+    if (e.error === 'canceled' || e.error === 'interrupted') return;
+    reportVoice(false);
+  });
+}
+
+// Canta un texto. Devuelve la frase o null si no se puede hablar.
 // Safari y Chrome pierden la frase si speak() va pegado a cancel(), y el motor puede quedarse en pausa:
 // por eso solo se cancela si hay algo hablando, se reanuda y se espera un instante tras cancelar.
 export function say(txt) {
@@ -53,6 +80,7 @@ export function say(txt) {
   if (voice) u.voice = voice;
   u.rate = 1.15;
   u.volume = Math.min(1, +$('vol').value + 0.2);
+  watchVoice(u, txt);
   if (mustCancel) setTimeout(() => synth.speak(u), 60);
   else synth.speak(u);
   return u;
@@ -65,27 +93,18 @@ export function initAudio(notify) {
     setTimeout(()=>{if(!ac||ac.state!=='running')notify('El navegador no deja sonar el audio: toca la pantalla otra vez y revisa el volumen/silencio')},300)};
   $('bVoiceTest').onclick = () => {
     unlockAudio();
-    const info = $('voiceInfo');
-    if (!window.speechSynthesis) { info.textContent = 'Este navegador no tiene voz de síntesis.'; return; }
-    const events = [];
+    if (!window.speechSynthesis) {
+      $('voiceInfo').textContent = 'Este navegador no tiene voz de síntesis.';
+      return;
+    }
+    $('voiceInfo').textContent = 'Probando…';
     const wasOn = $('voice').checked;
     $('voice').checked = true;
     const u = say('Prueba de voz. Siete coma cuarenta y dos');
     $('voice').checked = wasOn;
-    const voices = speechSynthesis.getVoices();
-    const session = navigator.audioSession ? navigator.audioSession.type : 'no disponible';
-    // Diagnóstico visible: en iPhone el evento de inicio puede llegar aunque el interruptor de silencio apague el sonido.
-    const show = () => {
-      const voice = u.voice ? u.voice.name + ' (' + u.voice.lang + ')' : 'la del sistema';
-      info.textContent = 'Voces: ' + voices.length + ' · elegida: ' + voice + ' · eventos: ' + (events.join(', ') || 'ninguno') + ' · sesión de audio: ' + session;
-    };
-    u.onstart = () => { events.push('inicio'); show(); };
-    u.onend = () => { events.push('fin'); show(); };
-    u.onerror = e => { events.push('error ' + e.error); show(); };
-    show();
-    setTimeout(show, 2500);
-    setTimeout(() => {
-      if (!events.includes('inicio')) notify('La voz no ha sonado: revisa el volumen, el interruptor de silencio y que el dispositivo tenga una voz en español');
-    }, 2000);
+    let finished = false;
+    u.addEventListener('end', () => { finished = true; });
+    // Si pasados unos segundos la voz ni siquiera ha terminado, tampoco funciona.
+    setTimeout(() => { if (!finished) reportVoice(false); }, 4000);
   };
 }

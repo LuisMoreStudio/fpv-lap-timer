@@ -5,6 +5,10 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.5 · 30 nov 2026
+- Si la voz no suena (modo silencio del iPhone, sin volumen o sin voz en español), aparece un aviso fijo arriba con lo que hay que revisar. Se oculta solo cuando la voz vuelve a sonar.
+- «Probar voz» dice si la voz funciona o no, en vez de mostrar datos técnicos.
+
 ## 0.10.4 · 30 nov 2026
 - «Probar voz» muestra un diagnóstico visible: número de voces, voz elegida, eventos de la voz y tipo de sesión de audio.
 
