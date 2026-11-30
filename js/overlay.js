@@ -4,6 +4,8 @@ import { fmt, stats, lapList } from './laps.js';
 import { state, running } from './state.js';
 
 const v = $('v'), ov = $('ov'), ctx = ov.getContext('2d'), cam = $('cam');
+// Con ?debug en la dirección, el OSD muestra el coste medio de cada fase de un fotograma, en milisegundos.
+const DEBUG = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
 
 export function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('--ar',(v.videoWidth/v.videoHeight).toFixed(4))}
 export function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
@@ -28,6 +30,7 @@ function osd(r,k){
   // arriba izquierda: vuelta en curso
   txt('LAP '+(running()?n+1:0),X+pad,Y+pad,'left',1.3);
   txt(($('pilot').value||'').toUpperCase().slice(0,16),X+pad,Y+pad+u*1.5,'left',0.8,'#cfe');
+  if(DEBUG){const p=state.prof;txt('LEE '+p.read.toFixed(1)+'  CAP '+p.cap.toFixed(1)+'  CMP '+p.diff.toFixed(1)+'  LOG '+p.logic.toFixed(1)+'  DIB '+p.draw.toFixed(1),X+pad,Y+pad+u*2.5,'left',0.7,'#ffd84d')}
   // arriba derecha: crono de la vuelta en curso, grande; en rojo si va peor que la mejor
   txt(fmt(cur),X+W-pad,Y+pad,'right',1.9,best&&cur>best?'#ff6f59':'#3dffa8');
   // arriba centro: estado

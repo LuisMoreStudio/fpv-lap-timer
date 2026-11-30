@@ -25,6 +25,7 @@ export const state = {
   drawT: 0,
   uiT: 0,
   procMs: 0,
+  prof: { read: 0, cap: 0, diff: 0, logic: 0, draw: 0 },
   peak: 0,
   calib: null,
   pend: null,

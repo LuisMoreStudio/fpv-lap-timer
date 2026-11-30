@@ -111,15 +111,18 @@ function process(ts){
   const a=wctx.getImageData(0,0,sw,sh).data;
   gctx.drawImage(v,0,0,vw,vh,0,0,64,36);
   const g=gctx.getImageData(0,0,64,36).data;
+  const p1=performance.now();
   // fotograma al búfer de capturas
   // El búfer de capturas solo hace falta con la carrera armada y las capturas activas (o mientras se acaba una captura).
   const capturing=(state.armed&&$('capOn').checked)||state.pend;
   let b=null,curC=null;
   if(capturing){b=captureBox(vw,vh);state.capBox=b;grabTo(ring[state.ringI],b);curC=ring[state.ringI];state.ringI=(state.ringI+1)%RING}
+  const p2=performance.now();
   const th=+$('pix').value*3;let ch=0,gch=0;
   if(state.prev&&state.prev.length===a.length){for(let i=0;i<a.length;i+=4){if(Math.abs(a[i]-state.prev[i])+Math.abs(a[i+1]-state.prev[i+1])+Math.abs(a[i+2]-state.prev[i+2])>th)ch++}}
   if(state.prevG){for(let i=0;i<g.length;i+=4){if(Math.abs(g[i]-state.prevG[i])+Math.abs(g[i+1]-state.prevG[i+1])+Math.abs(g[i+2]-state.prevG[i+2])>th)gch++}}
   state.prev=a;state.prevG=g;
+  const p3=performance.now();
   const frac=ch/(a.length/4)*100,gfrac=gch/(g.length/4)*100,sens=+$('sens').value;
   state.peak=Math.max(frac,state.peak*0.92);
   const uiTick=pn-state.uiT>=50; // medidor y crono: 20 veces por segundo bastan
@@ -131,7 +134,12 @@ function process(ts){
     $('bCal').textContent='Calibrar ruido';$('bCal').disabled=false;flashMsg('Ruido máx. '+state.calib.max.toFixed(2)+' % → sensibilidad '+(+$('sens').value).toFixed(1)+' %');state.calib=null}}
   else if(state.armed&&frac>=sens&&gfrac<40)cross(ts,false,frac,curC);
   if(uiTick&&running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
+  const p4=performance.now();
   if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
+  const p5=performance.now();
+  // desglose del coste por fase (se ve en el OSD con ?debug): lectura del vídeo, búfer de capturas, comparación, lógica, dibujo
+  const pr=state.prof,mix=(k,x)=>{pr[k]=pr[k]*0.9+x*0.1};
+  mix('read',p1-pn);mix('cap',p2-p1);mix('diff',p3-p2);mix('logic',p4-p3);mix('draw',p5-p4);
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 }
 function cross(ts,manual,pct,curC){

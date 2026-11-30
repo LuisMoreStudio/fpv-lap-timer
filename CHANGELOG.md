@@ -5,6 +5,9 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.9 · 30 nov 2026
+- Diagnóstico de rendimiento: si la dirección acaba en `?debug`, el OSD añade una línea amarilla con el coste medio, en ms, de cada fase del fotograma (lee el vídeo, búfer de capturas, comparación, lógica y dibujo). Sin `?debug` no se ve nada.
+
 ## 0.10.8 · 30 nov 2026
 - Menos CPU y batería con la cámara encendida: sin carrera armada, sin calibración y sin captura en curso se procesan unos 15 fotogramas por segundo en lugar de 60. Al armar vuelve a procesar todos.
 - El búfer de capturas (que copiaba el vídeo a un lienzo en cada fotograma) solo trabaja con la carrera armada y las capturas activas, y ya no reasigna el tamaño del lienzo cada vez.
