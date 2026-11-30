@@ -86,4 +86,6 @@ El resultado de referencia es la propia v0.10.1 publicada: la misma pantalla, lo
 |-------|----------|----------|---------|
 | 2026-11-30 | ¿Con qué móvil y calidad se mide el fps de referencia? | Móvil de pista del usuario, 720p a 60 fps. | Es el montaje real de uso y el valor por defecto de la app. |
 
-Repaso de los puntos tipificados: la suposición de la v0.10.1 publicada se **cumple** (push hecho); la de detección solo manual se **valida** y se mantiene; la grabación de vídeo queda **diferida**; la división para el modo offline sigue **no formulable** y pasa a `plan`.
+Repaso de los puntos tipificados: la suposición de la v0.10.2 se **cumple** (push hecho); la de detección solo manual se **valida** y se mantiene; la grabación de vídeo queda **diferida**; la división para el modo offline sigue **no formulable** y pasa a `plan`.
+
+| 2026-11-30 | ¿Cambia la referencia? | La referencia de comparación pasa de la v0.10.1 a la **v0.10.2**, que añade mejoras de interfaz (historial en tarjetas, ajustes agrupados) antes del refactor. | Mantiene el refactor sin cambios de aspecto. Los fps de 48–51 medidos en la v0.10.1 siguen valiendo, porque la v0.10.2 no toca la detección. |

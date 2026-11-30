@@ -60,3 +60,18 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
 .view .info{text-align:center;font-size:14px;color:var(--ink);padding:4px}
 .view .ctl{justify-content:center;padding:6px 0}
 @media(min-width:900px){main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 20px;max-width:1400px;margin:auto}.cam{width:min(100%,calc(82vh * var(--ar)))}}
+
+/* historial en tarjetas: nada se corta en pantallas estrechas */
+.hrow{padding:10px 14px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.hmain{overflow-wrap:anywhere}
+.hstats{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.hstats b{color:var(--acc)}
+.hact{display:flex;flex-wrap:wrap;gap:8px}
+.hact button.sm{min-height:40px}
+/* tablas que no caben se desplazan en vez de cortarse */
+#laps{overflow-x:auto}
+/* ajustes agrupados */
+details.grp{padding:0 14px;border-top:1px solid var(--line)}
+details.grp>summary{color:var(--ink);font-size:15px;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.grp>.set{padding:0 0 12px}
+@media(max-width:480px){td,th{padding:6px 8px}td img{width:52px;height:34px}}

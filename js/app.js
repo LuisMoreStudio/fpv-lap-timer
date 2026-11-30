@@ -314,9 +314,12 @@ $('bSave').onclick=()=>{
 };
 function renderHist(){
   $('hist').innerHTML=!hist.length?'<div class="empty">Aún no has guardado sesiones.</div>':
-   '<table><thead><tr><th>Fecha</th><th>Piloto</th><th>Vueltas</th><th>Mejor</th><th>Media</th><th></th></tr></thead><tbody>'+
-   hist.map((h,i)=>{const s=stats(h.laps);const d=new Date(h.d);
-    return `<tr><td>${d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(h.p)}</td><td>${s.n}</td><td>${fmt(s.best)}</td><td>${fmt(s.avg)}</td><td>${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button> `:''}<button class="sm" data-pdf="${i}">PDF</button> <button class="sm" data-del="${i}">✕</button></td></tr>`}).join('')+'</tbody></table>';
+   hist.map((h,i)=>{
+    const s=stats(h.laps),d=new Date(h.d);
+    const fecha=d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="hrow"><div class="hmain"><b>${fecha}</b>${h.p?' · '+esc(h.p):''}</div>`+
+     `<div class="hstats"><span>${s.n} ${s.n===1?'vuelta':'vueltas'}</span><span>Mejor <b>${fmt(s.best)}</b></span><span>Media ${fmt(s.avg)}</span></div>`+
+     `<div class="hact">${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button>`:''}<button class="sm" data-pdf="${i}">PDF</button><button class="sm" data-del="${i}">✕ Borrar</button></div></div>`}).join('');
 }
 let pendingDel=null;
 $('hist').addEventListener('click',async e=>{
@@ -428,8 +431,9 @@ async function pdfFromHist(h,btn){
 }
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-const APP_VERSION='0.10.1';
+const APP_VERSION='0.10.2';
 const NEWS=[
+ ['0.10.2','Interfaz: el historial ya no se corta en pantallas estrechas (tarjetas con botones visibles) y los ajustes están agrupados en Detección, Sonido y voz, y Pantalla y capturas.'],
  ['0.10.1','Arreglos: deshacer ya no hace que se ignore el siguiente pase, se borra el aviso de disparos ignorados al armar, y menos trabajo por fotograma.'],
  ['0.10.0','Informe PDF de la carrera con tiempos y capturas de cada pase (sesión actual e historial).'],
  ['0.9.0','Versionado de la app y esta sección de novedades.'],

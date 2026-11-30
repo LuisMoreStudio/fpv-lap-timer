@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.2 · 30 nov 2026
+- El historial ya no se corta en pantallas estrechas: cada sesión es una tarjeta con fecha, piloto, vueltas, mejor, media y los botones Capturas, PDF y Borrar siempre visibles.
+- Los ajustes están agrupados en Detección (abierto), Sonido y voz, y Pantalla y capturas. El piloto queda junto a la cámara.
+- Las tablas que no caben se desplazan en horizontal en vez de cortarse, y las miniaturas se reducen en móviles estrechos.
+
 ## 0.10.1 · 30 nov 2026
 - Deshacer un pase ya no hace que el siguiente pase real se ignore por la vuelta mínima.
 - El aviso de "disparos ignorados" se borra al armar una carrera nueva.

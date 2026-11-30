@@ -44,20 +44,32 @@
       <div class="row"><select id="camSel"><option value="">Trasera (por defecto)</option></select>
       <select id="qual" style="max-width:150px"><option value="720">720p · 60 fps</option><option value="1080">1080p · 60 fps</option><option value="1080s">1080p · 30 fps</option></select></div>
     </label>
-    <label>Sensibilidad (% de puerta con movimiento) <input type="range" id="sens" min="0.1" max="20" step="0.1" value="1.5"><span id="sensV"></span></label>
-    <label>Umbral por píxel <input type="range" id="pix" min="8" max="80" value="25"><span id="pixV"></span></label>
-    <label>Vuelta mínima (s) <input type="range" id="minLap" min="0.5" max="30" step="0.5" value="3"><span id="minLapV"></span></label>
-    <label>Piloto / dron <input type="text" id="pilot" placeholder="Luis · Tiny 65"></label>
-    <label class="chk full"><input type="checkbox" id="beep" checked> Sonido en cada paso por meta</label>
-    <label>Tipo de sonido
-      <select id="snd"><option value="click">Clic suave</option><option value="beep">Pitido</option><option value="double">Doble tono fuerte</option><option value="siren">Sirena corta</option></select>
-    </label>
-    <label>Volumen <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.6"><span class="row" style="justify-content:space-between"><span id="volV"></span><button class="sm" id="bTest" type="button">Probar</button></span></label>
-    <label class="chk"><input type="checkbox" id="bestSnd" checked> Sonido especial en mejor vuelta</label>
-    <label class="chk"><input type="checkbox" id="voice" checked> Cantar tiempo en voz</label>
-    <label class="chk full"><input type="checkbox" id="osd" checked> OSD sobre la cámara (vuelta, crono, mejor, última)</label>
-    <label class="chk full"><input type="checkbox" id="capOn" checked> Guardar capturas de cada pase (5 fotogramas)</label>
+    <label class="full">Piloto / dron <input type="text" id="pilot" placeholder="Luis · Tiny 65"></label>
   </div>
+  <details class="grp" open><summary>Detección</summary>
+    <div class="set">
+      <label class="full">Sensibilidad (% de puerta con movimiento) <input type="range" id="sens" min="0.1" max="20" step="0.1" value="1.5"><span id="sensV"></span></label>
+      <label>Umbral por píxel <input type="range" id="pix" min="8" max="80" value="25"><span id="pixV"></span></label>
+      <label>Vuelta mínima (s) <input type="range" id="minLap" min="0.5" max="30" step="0.5" value="3"><span id="minLapV"></span></label>
+    </div>
+  </details>
+  <details class="grp"><summary>Sonido y voz</summary>
+    <div class="set">
+      <label class="chk full"><input type="checkbox" id="beep" checked> Sonido en cada paso por meta</label>
+      <label>Tipo de sonido
+        <select id="snd"><option value="click">Clic suave</option><option value="beep">Pitido</option><option value="double">Doble tono fuerte</option><option value="siren">Sirena corta</option></select>
+      </label>
+      <label>Volumen <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.6"><span class="row" style="justify-content:space-between"><span id="volV"></span><button class="sm" id="bTest" type="button">Probar</button></span></label>
+      <label class="chk full"><input type="checkbox" id="bestSnd" checked> Sonido especial en mejor vuelta</label>
+      <label class="chk full"><input type="checkbox" id="voice" checked> Cantar tiempo en voz</label>
+    </div>
+  </details>
+  <details class="grp"><summary>Pantalla y capturas</summary>
+    <div class="set">
+      <label class="chk full"><input type="checkbox" id="osd" checked> OSD sobre la cámara (vuelta, crono, mejor, última)</label>
+      <label class="chk full"><input type="checkbox" id="capOn" checked> Guardar capturas de cada pase (5 fotogramas)</label>
+    </div>
+  </details>
 </section>
 <section>
   <h2>Sesión actual <span class="tag" id="ign"></span></h2>
