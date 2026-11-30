@@ -53,7 +53,7 @@ El resultado de referencia es la propia v0.10.1 publicada: la misma pantalla, lo
 - Las capturas y el vídeo no salen del dispositivo (regla 15).
 
 ## How it proves it
-1. Los tests de la lógica de vueltas pasan: `node --test tests/`. Cubren tiempos de vuelta, estadísticas, formato de tiempos y quitar un pase.
+1. Los tests de la lógica de vueltas pasan: `node --test`. Cubren tiempos de vuelta, estadísticas, formato de tiempos y quitar un pase.
 2. Una lista de comprobación manual en un móvil real, con las dos versiones y el mismo montaje: activar cámara, marcar puerta, calibrar, armar, 3 pases con el dron o con la mano, un pase manual, deshacer, quitar un pase falso desde el visor, guardar, abrir el historial, CSV, PDF con capturas, miniatura (arrastrar y pellizcar), y sonido y voz.
 3. La medida de fps del OSD, anotada para las dos versiones en el móvil de pista del usuario, cámara trasera, 720p a 60 fps.
 4. Prueba con datos antiguos: cargar en el móvil la app v0.10.1 con una sesión guardada y abrir la v0.11.0 sobre el mismo navegador.
@@ -70,7 +70,7 @@ El resultado de referencia es la propia v0.10.1 publicada: la misma pantalla, lo
 - Given una sesión con una vuelta falsa, When el usuario quita el pase desde el visor, Then las dos vueltas vecinas se fusionan, igual que en la v0.10.1.
 - Given una sesión guardada, When el usuario descarga el PDF, Then el informe contiene piloto, resumen, tabla de vueltas y capturas, igual que en la v0.10.1.
 - Given la cámara activa en el móvil de pista a 720p y 60 fps, When se mira el OSD, Then los fps no son menores que los de la v0.10.1 en el mismo móvil.
-- Given `node --test tests/`, When se ejecuta, Then todos los tests pasan y cubren la lógica de vueltas.
+- Given `node --test`, When se ejecuta, Then todos los tests pasan y cubren la lógica de vueltas.
 - Given el proyecto, When se sirve como sitio estático sin ningún paso de compilación, Then la app funciona entera.
 
 ## Points to clarify

@@ -187,8 +187,8 @@ Criterios de la spec (`AC`): AC1 datos antiguos · AC2 tres pases, mismos tiempo
 | T002 |  | Mover el CSS a `css/app.css` y enlazarlo | `python3 -m http.server` sirve la app y se ve igual que antes (comparar con la captura de T001); `index.html` ya no contiene `<style>` | T001 | AC7 | 1 |
 | T003 |  | Mover todo el JS a `js/app.js` y cargarlo con `<script type="module">` | La app carga sin errores en la consola; SMOKE en móvil pasa; `index.html` no contiene el bloque `{ … }` | T002 | AC7, AC2 | 1 |
 | T004 |  | Añadir `package.json` mínimo (`"type":"module"`, sin dependencias) | `node -e "require('./package.json')"` lee sin error; el preview de Vercel despliega sin paso de build | T003 | AC7 | 1 |
-| T005 |  | Escribir los tests de `laps.js` (rojo) | `node --test tests/` falla porque `js/laps.js` no existe | T004 | AC6 | 1 |
-| T006 |  | Implementar `js/laps.js` puro (`fmt`, `stats`, `lapList`, `removeCross`) y usarlo desde `app.js`, `buildPdf` y `osd` | `node --test tests/` en verde; `grep -n "function lapList\|function stats\|const fmt" js/app.js` no devuelve nada; SMOKE pasa | T005 | AC6, AC2, AC3 | 1 |
+| T005 |  | Escribir los tests de `laps.js` (rojo) | `node --test` falla porque `js/laps.js` no existe | T004 | AC6 | 1 |
+| T006 |  | Implementar `js/laps.js` puro (`fmt`, `stats`, `lapList`, `removeCross`) y usarlo desde `app.js`, `buildPdf` y `osd` | `node --test` en verde; `grep -n "function lapList\|function stats\|const fmt" js/app.js` no devuelve nada; SMOKE pasa | T005 | AC6, AC2, AC3 | 1 |
 | T007 | [P] | Extraer `js/settings.js` (`lsGet`, `lsSet`, `load`, `save`, `labels`) | Mismas claves en `localStorage` (comprobar con la consola antes y después); SMOKE pasa | T006 | AC1 | 1 |
 | T008 | [P] | Extraer `js/store.js` (IndexedDB y `usage`) | Las capturas de la sesión de prueba de T001 siguen abriéndose en el visor; sin cambios en la base `fpvlap` v1 | T006 | AC1 | 1 |
 | T009 | [P] | Extraer `js/audio.js` y `js/version.js` | El botón «Probar» suena; la versión se ve en la cabecera y en Novedades | T006 | AC2 | 1 |
@@ -204,7 +204,7 @@ Criterios de la spec (`AC`): AC1 datos antiguos · AC2 tres pases, mismos tiempo
 | T019 |  | Añadir el script de comprobación de importaciones | `node scripts/check-imports.js` termina con código 0 y sale 1 si un módulo de núcleo importa interfaz o hay un ciclo | T018 | AC7 | 1 |
 | T020 |  | Medir fps y repetir FULL con datos antiguos | fps de la v0.11 ≥ fps de T001 (720p 60 fps, mismo móvil); FULL pasa; la sesión de prueba de T001 se abre intacta; resultado anotado en `progress/refactor-modulos.md` | T019 | AC1, AC2, AC3, AC4, AC5 | — |
 | T021 |  | Documentar y versionar | `README.md` explica la estructura de `js/` y cómo correr los tests y servir en local; `APP_VERSION`, `NEWS` y `CHANGELOG.md` en 0.11.0 | T020 | AC6, AC7 | 0 |
-| T022 |  | Cierre: todos los done-checks pasan y `node --test tests/` verde | Cada fila marcada; `node --test tests/` y `node scripts/check-imports.js` salen con 0; preview de Vercel desplegado; luego push a `main` | todas | todos los AC | — |
+| T022 |  | Cierre: todos los done-checks pasan y `node --test` verde | Cada fila marcada; `node --test` y `node scripts/check-imports.js` salen con 0; preview de Vercel desplegado; luego push a `main` | todas | todos los AC | — |
 
 **T006 — Interfaces**
 - Consumes: un pase es `{ t: number /* ms */, m: boolean, pct: number, cap: string|null }`.

@@ -2,6 +2,8 @@
    Detección: diferencia entre fotogramas dentro de la puerta (ROI), muestreada a resolución casi nativa
    para drones pequeños. Cada pase guarda 5 fotogramas (2 antes, el del disparo, 2 después) en IndexedDB.
    Las vueltas salen de la lista de pases: quitar un pase falso fusiona las dos vueltas afectadas. */
+import { fmt, stats, lapList, removeCross } from './laps.js';
+
 const $=id=>document.getElementById(id);
 const v=$('v'),ov=$('ov'),ctx=ov.getContext('2d'),cam=$('cam');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
@@ -19,7 +21,6 @@ function save(k,val){lsSet(k,JSON.stringify(val))}
 function labels(){$('sensV').textContent=(+$('sens').value).toFixed(1)+' %';$('minLapV').textContent=$('minLap').value+' s';$('pixV').textContent=$('pix').value;$('volV').textContent=Math.round($('vol').value*100)+' %';$('mb').style.left=meterPos(+$('sens').value)+'%'}
 const meterPos=p=>Math.min(100,Math.sqrt(p/20)*100); // escala raíz: más resolución en valores bajos
 labels();
-const fmt=s=>s>=60?Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0'):s.toFixed(2);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- IndexedDB para capturas ----------
@@ -183,7 +184,7 @@ function cross(ts,manual,pct,curC){
   }
   crosses.push(c);
   if(crosses.length===1){sound('start');say('Salida')}
-  else{const laps=lapList(),lap=laps[laps.length-1],best=Math.min(...laps.map(l=>l.t));
+  else{const laps=lapList(crosses),lap=laps[laps.length-1],best=Math.min(...laps.map(l=>l.t));
     sound(laps.length>1&&lap.t===best&&$('bestSnd').checked?'best':'pass');say(lap.t.toFixed(2).replace('.',' coma '))}
   renderLaps();
 }
@@ -237,7 +238,7 @@ function osd(r,k){
   const X=r.x*k,Y=r.y*k,W=r.w*k,H=r.h*k,u=Math.max(11*k,Math.min(W,H)/22),pad=u*0.7;
   const txt=(t,x,y,al,sz,col)=>{ctx.font='700 '+Math.round(u*(sz||1))+'px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';ctx.textAlign=al;ctx.textBaseline='top';
     ctx.lineJoin='round';ctx.lineWidth=Math.max(2,u*0.22);ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(t,x,y);ctx.fillStyle=col||'#fff';ctx.fillText(t,x,y)};
-  const laps=lapList(),n=laps.length,ts=laps.map(l=>l.t),best=n?Math.min(...ts):null,bi=n?ts.indexOf(best)+1:0,last=n?ts[n-1]:null;
+  const laps=lapList(crosses),n=laps.length,ts=laps.map(l=>l.t),best=n?Math.min(...ts):null,bi=n?ts.indexOf(best)+1:0,last=n?ts[n-1]:null;
   const now=performance.now(),cur=running()?(now-crosses[crosses.length-1].t)/1000:0;
   // arriba izquierda: vuelta en curso
   txt('LAP '+(running()?n+1:0),X+pad,Y+pad,'left',1.3);
@@ -259,13 +260,11 @@ function osd(r,k){
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
 }
 // ---------- vueltas ----------
-function lapList(){const l=[];for(let i=1;i<crosses.length;i++)l.push({t:(crosses[i].t-crosses[i-1].t)/1000,c:crosses[i],i});return l}
-function stats(ts){if(!ts.length)return null;const best=Math.min(...ts),tot=ts.reduce((a,b)=>a+b,0);return{best,avg:tot/ts.length,n:ts.length,total:tot}}
 const thumbs=new Map();
 async function thumb(id){if(!id)return'';if(thumbs.has(id))return thumbs.get(id);const c=await capGet(id);if(!c)return'';const u=URL.createObjectURL(c.frames[2]||c.frames[0]);thumbs.set(id,u);return u}
 let renderSeq=0;
 async function renderLaps(){
-  const seq=++renderSeq,laps=lapList(),s=stats(laps.map(l=>l.t));
+  const seq=++renderSeq,laps=lapList(crosses),s=stats(laps.map(l=>l.t));
   $('last').textContent=laps.length?fmt(laps[laps.length-1].t):'–';
   $('best').textContent=s?fmt(s.best):'–';
   $('bUndo').disabled=!crosses.length;$('bSave').disabled=!laps.length;$('bPdf').disabled=!crosses.length;
@@ -302,13 +301,13 @@ $('vClose').onclick=()=>{$('view').classList.remove('on')};
 document.addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key==='Escape')$('vClose').onclick();if(e.key==='ArrowLeft')$('vPrev').onclick();if(e.key==='ArrowRight')$('vNext').onclick()});
 $('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor quedan fusionadas en una
   const id=vList[vIdx],ci=crosses.findIndex(x=>x.cap===id);if(ci<0)return;
-  crosses.splice(ci,1);capDel(id);thumbs.delete(id);vList.splice(vIdx,1);
+  crosses=removeCross(crosses,ci);capDel(id);thumbs.delete(id);vList.splice(vIdx,1);
   if(ci===crosses.length&&crosses.length)tLastCross=crosses[crosses.length-1].t;
   renderLaps();usage();if(!vList.length)$('vClose').onclick();else{vIdx=Math.min(vIdx,vList.length-1);showView()}
 };
 // ---------- historial ----------
 $('bSave').onclick=()=>{
-  const laps=lapList();if(!laps.length)return;
+  const laps=lapList(crosses);if(!laps.length)return;
   hist.unshift({d:new Date().toISOString(),p:$('pilot').value||'',sid,laps:laps.map(l=>+l.t.toFixed(3)),cx:crosses.map(c=>({t:Math.round(c.t),m:c.m,pct:c.pct,cap:c.cap}))});
   hist=hist.slice(0,200);save('hist',hist);renderHist();
   $('bSave').textContent='Guardada ✓';setTimeout(()=>$('bSave').textContent='Guardar sesión',1500);
@@ -335,7 +334,7 @@ $('bClear').onclick=async()=>{
 $('bCsv').onclick=()=>{
   const rows=[['fecha','piloto','vuelta','tiempo_s']];
   hist.forEach(h=>h.laps.forEach((t,i)=>rows.push([h.d,h.p,i+1,t])));
-  lapList().forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
+  lapList(crosses).forEach(l=>rows.push(['(sin guardar)',$('pilot').value||'',l.i,l.t.toFixed(3)]));
   const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='vueltas-fpv.csv';a.click();
 };
@@ -375,7 +374,7 @@ async function buildPdf(info,cx,btn){
   try{
     await loadPdfLib();const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
     const W=210,M=14;let y=M;
-    const laps=[];for(let i=1;i<cx.length;i++)laps.push({i,t:(cx[i].t-cx[i-1].t)/1000,c:cx[i]});
+    const laps=lapList(cx);
     const ts=laps.map(l=>l.t),st=ts.length?stats(ts):null;
     const newPage=()=>{doc.addPage();y=M};
     // cabecera

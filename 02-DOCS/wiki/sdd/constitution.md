@@ -5,12 +5,12 @@ description: Reglas no negociables del proyecto: pila, calidad, convenciones, co
 tags: [sdd, constitution]
 timestamp: 2026-11-30T15:00:00Z
 topic: sdd
-version: v1.0.0
+version: v1.0.1
 ---
 
 # FPV Lap Timer — Constitution
 
-Ratificada: 2026-11-30 · Última enmienda: 2026-11-30 · Versión: v1.0.0
+Ratificada: 2026-11-30 · Última enmienda: 2026-11-30 · Versión: v1.0.1
 
 Las reglas de la casa: todo paso posterior (specify, plan, implement, verify, review) las obedece.
 
@@ -28,7 +28,7 @@ Las reglas de la casa: todo paso posterior (specify, plan, implement, verify, re
 
 ## 2. Calidad
 
-4. La lógica de vueltas (`js/laps.js`) es pura (no toca el DOM) y tiene tests. `node --test tests/` debe pasar en verde antes de cada versión.
+4. La lógica de vueltas (`js/laps.js`) es pura (no toca el DOM) y tiene tests. `node --test` debe pasar en verde antes de cada versión.
 5. Cada versión pasa una prueba manual en un móvil real con cámara: activar cámara, marcar puerta, armar, pases, deshacer, guardar, PDF.
 6. El bucle de detección no puede bajar los fps medidos en el OSD respecto a la v0.10.0, en el mismo móvil y con la misma calidad de cámara.
 
@@ -68,7 +68,7 @@ Las reglas de la casa: todo paso posterior (specify, plan, implement, verify, re
 
 ## Definition of Done (lo que `verify` comprueba)
 
-- [ ] `node --test tests/` en verde.
+- [ ] `node --test` en verde.
 - [ ] Prueba manual en móvil real hecha (regla 5) y fps sin bajar (regla 6).
 - [ ] `APP_VERSION`, `NEWS` y `CHANGELOG.md` actualizados.
 - [ ] Commit con gitmoji + `vX.Y.Z:` y sin co-autor de IA.
@@ -81,3 +81,4 @@ Las reglas de la casa: todo paso posterior (specify, plan, implement, verify, re
 |-------|---------|--------|---------|
 | 2026-11-30 | draft | Borrador generado por `rsc onboard`. | El suelo de SDD necesita constitución. |
 | 2026-11-30 | v1.0.0 | Ratificada con 22 reglas. | Entrevista con el usuario: autoría solo humana, gitmoji + versión, tests + prueba en móvil, fps sin bajar, móvil primero. |
+| 2026-11-30 | v1.0.1 | PATCH: el comando de tests pasa de `node --test tests/` a `node --test`. | En Node 22 el primero falla con "Cannot find module .../tests"; sin cambio de comportamiento. |
