@@ -1,0 +1,9 @@
+{
+  "name": "fpv-lap-timer",
+  "private": true,
+  "type": "module",
+  "description": "Cronómetro de vueltas FPV con la cámara del móvil. Web estática, sin build.",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
