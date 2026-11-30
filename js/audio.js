@@ -1,5 +1,6 @@
 // Sonidos (Web Audio) y voz. En móvil el audio solo suena si se activa dentro de un gesto del usuario.
-import { $ } from './dom.js';
+import { $, esc } from './dom.js';
+import { lsGet, lsSet } from './settings.js';
 
 export function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
 // Desbloqueo de audio en el primer toque: iOS/Android solo dejan sonar si se activa dentro de un gesto,
@@ -30,12 +31,27 @@ export function sound(kind){
   else if(s==='double'){tone(1400,0,0.12,'square',V*0.45);tone(1900,0.14,0.16,'square',V*0.45)}
   else if(s==='siren')tone(900,0,0.35,'sawtooth',V*0.35,2400);
 }
-// Voz en español: prefiere es-ES, si no cualquier voz es-*, y si no deja la del sistema.
-function spanishVoice() {
-  const voices = speechSynthesis.getVoices();
-  return voices.find(v => v.lang === 'es-ES')
-    || voices.find(v => v.lang.toLowerCase().startsWith('es'))
+// Voces en español del dispositivo.
+const esVoices = () => speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('es'));
+
+// Voz a usar: la elegida en el desplegable «Voz»; si es «Automática», es-ES primero, si no cualquier es-*, y si no la del sistema.
+function chosenVoice() {
+  const all = speechSynthesis.getVoices();
+  const name = $('voiceName') ? $('voiceName').value : '';
+  return (name && all.find(v => v.name === name))
+    || all.find(v => v.lang === 'es-ES')
+    || all.find(v => v.lang.toLowerCase().startsWith('es'))
     || null;
+}
+
+// Rellena el desplegable «Voz» con las voces en español disponibles y recupera la elegida.
+function fillVoices() {
+  const sel = $('voiceName');
+  if (!sel || !window.speechSynthesis) return;
+  const list = esVoices();
+  const saved = lsGet('cfg_voiceName') || '';
+  sel.innerHTML = '<option value="">Automática</option>' + list.map(v => '<option value="' + esc(v.name) + '">' + esc(v.name) + ' (' + esc(v.lang) + ')</option>').join('');
+  sel.value = list.some(v => v.name === saved) ? saved : '';
 }
 
 // Una frase real tarda como mínimo unos milisegundos por letra. Si Safari la da por terminada mucho antes,
@@ -44,11 +60,13 @@ const MIN_MS_BASE = 100;
 const MIN_MS_PER_CHAR = 20;
 
 // Muestra u oculta el aviso fijo de «la voz no suena» y actualiza la línea de «Probar voz».
-function reportVoice(works) {
+// why: el motivo concreto (error del navegador, o cuánto duró la voz frente a lo esperado), para poder diagnosticar.
+function reportVoice(works, why = '') {
   $('audioWarn').hidden = works;
+  $('audioWhy').textContent = works || !why ? '' : ' (' + why + ')';
   $('voiceInfo').textContent = works
     ? 'La voz suena correctamente.'
-    : 'La voz no suena. Revisa el modo silencio, el volumen y que haya una voz en español.';
+    : 'La voz no suena' + (why ? ' (' + why + ')' : '') + '. Revisa el modo silencio, el volumen y que haya una voz en español.';
 }
 
 // Vigila una frase: si termina demasiado rápido, avisa. Los cortes que hacemos nosotros (cancel) no cuentan.
@@ -57,11 +75,14 @@ function watchVoice(u, text) {
   u.addEventListener('start', () => { startedAt = performance.now(); });
   u.addEventListener('end', () => {
     if (!startedAt) return;
-    reportVoice(performance.now() - startedAt >= MIN_MS_BASE + MIN_MS_PER_CHAR * text.length);
+    const ms = performance.now() - startedAt;
+    const min = MIN_MS_BASE + MIN_MS_PER_CHAR * text.length;
+    if (ms >= min) reportVoice(true);
+    else reportVoice(false, 'la voz terminó en ' + Math.round(ms) + ' ms y debería tardar más de ' + min + ' ms');
   });
   u.addEventListener('error', e => {
     if (e.error === 'canceled' || e.error === 'interrupted') return;
-    reportVoice(false);
+    reportVoice(false, 'error del navegador: ' + e.error);
   });
 }
 
@@ -76,7 +97,7 @@ export function say(txt) {
   synth.resume();
   const u = new SpeechSynthesisUtterance(txt);
   u.lang = 'es-ES';
-  const voice = spanishVoice();
+  const voice = chosenVoice();
   if (voice) u.voice = voice;
   u.rate = 1.15;
   u.volume = Math.min(1, +$('vol').value + 0.2);
@@ -88,6 +109,11 @@ export function say(txt) {
 
 // Registra el desbloqueo en el primer toque y el botón «Probar». notify(texto) muestra un aviso en pantalla.
 export function initAudio(notify) {
+  if (window.speechSynthesis) {
+    fillVoices();
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', fillVoices);
+    if ($('voiceName')) $('voiceName').addEventListener('change', () => lsSet('cfg_voiceName', $('voiceName').value));
+  }
   ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
   $('bTest').onclick=()=>{unlockAudio();const b=$('beep').checked;$('beep').checked=true;sound('pass');$('beep').checked=b;
     setTimeout(()=>{if(!ac||ac.state!=='running')notify('El navegador no deja sonar el audio: toca la pantalla otra vez y revisa el volumen/silencio')},300)};
@@ -105,6 +131,6 @@ export function initAudio(notify) {
     let finished = false;
     u.addEventListener('end', () => { finished = true; });
     // Si pasados unos segundos la voz ni siquiera ha terminado, tampoco funciona.
-    setTimeout(() => { if (!finished) reportVoice(false); }, 4000);
+    setTimeout(() => { if (!finished) reportVoice(false, 'la voz no llegó a terminar en 4 s'); }, 4000);
   };
 }

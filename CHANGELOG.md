@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.11.1 · 30 nov 2026
+- Nuevo desplegable «Voz» en Sonido y voz: lista las voces en español del dispositivo y recuerda la elegida («Automática» usa la primera es-ES, como antes). Útil si el sistema elige una voz que suena peor.
+- El aviso de «La voz no suena» y «Probar voz» ahora dicen el motivo concreto: el error que da el navegador, o cuánto duró la voz frente a lo que debería durar.
+- 8 tests nuevos de la voz.
+
 ## 0.11.0 · 30 nov 2026
 Versión que cierra el refactor. Reúne el trabajo de las versiones 0.10.1 a 0.10.17 de abajo, que se probaron una a una en la vista previa, y reorganiza el código.
 - **Estructura:** el código pasa de un `index.html` de 626 líneas con JS compactado a módulos ES en `js/` (un módulo por responsabilidad), CSS en `css/app.css` y `app.js` de 69 líneas. Sin build ni dependencias. El núcleo (lógica, estado, cámara, detección) no depende de la interfaz: se comunican con eventos.

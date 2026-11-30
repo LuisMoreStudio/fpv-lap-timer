@@ -18,7 +18,7 @@
 </head>
 <body>
 <header><h1>FPV Lap Timer <span class="tag" id="ver"></span></h1><div class="st" id="st">Cámara apagada</div><button class="sm" id="bFs" hidden>⛶ Pantalla completa</button></header>
-<div class="warnbar" id="audioWarn" role="alert" hidden>🔇 <b>La voz no suena.</b> Si es un iPhone, pon el interruptor lateral en modo sonido y sube el volumen. También puede faltar una voz en español descargada (Ajustes, Accesibilidad, Contenido hablado).</div>
+<div class="warnbar" id="audioWarn" role="alert" hidden>🔇 <b>La voz no suena.</b><span id="audioWhy"></span> Si es un iPhone, pon el interruptor lateral en modo sonido y sube el volumen. También puede faltar una voz en español descargada (Ajustes, Accesibilidad, Contenido hablado).</div>
 <div class="empty" id="iosTip" hidden>En iPhone: botón Compartir → <b>Añadir a pantalla de inicio</b> y ábrela desde el icono: se ve sin barra del navegador.</div>
 <main>
 <section>
@@ -65,6 +65,7 @@
       <label>Volumen <input type="range" id="vol" min="0.05" max="1" step="0.05" value="0.6"><span class="row" style="justify-content:space-between"><span id="volV"></span><button class="sm" id="bTest" type="button">Probar</button></span></label>
       <label class="chk full"><input type="checkbox" id="bestSnd" checked> Sonido especial en mejor vuelta</label>
       <label class="chk full"><input type="checkbox" id="voice" checked> Cantar tiempo en voz</label>
+      <label class="full">Voz <select id="voiceName"><option value="">Automática</option></select></label>
       <div class="full"><button class="sm" id="bVoiceTest" type="button">Probar voz</button><div class="tag" id="voiceInfo" aria-live="polite"></div></div>
     </div>
   </details>
