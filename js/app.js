@@ -112,8 +112,10 @@ function process(ts){
   if(work.width!==sw||work.height!==sh){work.width=sw;work.height=sh;state.prev=null}
   if(full.width!==vw||full.height!==vh){full.width=vw;full.height=vh}
   fctx.drawImage(v,0,0);
+  const pa=performance.now();
   wctx.drawImage(full,state.roi.x*vw,state.roi.y*vh,rw,rh,0,0,sw,sh);
   const a=wctx.getImageData(0,0,sw,sh).data;
+  const pb=performance.now();
   gctx.drawImage(full,0,0,vw,vh,0,0,64,36);
   const g=gctx.getImageData(0,0,64,36).data;
   const p1=performance.now();
@@ -144,7 +146,7 @@ function process(ts){
   const p5=performance.now();
   // desglose del coste por fase (se ve en el OSD con ?debug): lectura del vídeo, búfer de capturas, comparación, lógica, dibujo
   const pr=state.prof,mix=(k,x)=>{pr[k]=pr[k]*0.9+x*0.1};
-  mix('read',p1-pn);mix('cap',p2-p1);mix('diff',p3-p2);mix('logic',p4-p3);mix('draw',p5-p4);
+  mix('read',p1-pn);mix('l1',pa-pn);mix('l2',pb-pa);mix('l3',p1-pb);mix('cap',p2-p1);mix('diff',p3-p2);mix('logic',p4-p3);mix('draw',p5-p4);
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 }
 function cross(ts,manual,pct,curC){

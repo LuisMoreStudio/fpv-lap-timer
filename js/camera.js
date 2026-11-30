@@ -18,7 +18,7 @@ async function listCams(){
 }
 function constraints(){
   const q=$('qual').value,id=$('camSel').value;
-  const video={width:{ideal:q==='720'?1280:1920},height:{ideal:q==='720'?720:1080},frameRate:{ideal:q==='1080s'?30:60}};
+  const video={width:{ideal:q==='540'?960:q==='720'?1280:1920},height:{ideal:q==='540'?540:q==='720'?720:1080},frameRate:{ideal:q==='1080s'?30:60}};
   if(id)video.deviceId={exact:id};else video.facingMode={ideal:'environment'};
   return{audio:false,video};
 }
