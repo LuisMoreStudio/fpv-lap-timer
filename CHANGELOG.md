@@ -5,6 +5,12 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.11.3 · 30 nov 2026
+- El desbloqueo de audio de iPhone (sesión «playback», sonido silencioso, pista en bucle) se hacía en cada toque de la pantalla, cuatro veces por toque. Cada vez tocaba la sesión de audio, algo que en iOS puede cortar o atenuar con un fundido una voz que está sonando. Ahora se activa una sola vez y después solo se reanuda lo que el sistema haya suspendido.
+- Falsa alarma corregida: «la voz no llegó a terminar en 4 s» ya no se da por fallo. Safari a veces no envía el evento de fin aunque la voz se oiga entera.
+- «Probar voz» muestra un diagnóstico con tiempos: voz, velocidad, cámara, sesión de audio, y los eventos que ha notificado Safari (inicio, palabras, pausas, errores, fin).
+- Interruptor de experimento: con `?sinaudio` en la dirección no se activa ningún truco de audio de iPhone, para comprobar si causan cortes en la voz.
+
 ## 0.11.2 · 30 nov 2026
 - Nuevo deslizador «Velocidad de la voz» (0.6× a 1.6×), que se recuerda. Por defecto es 1.0×, la velocidad normal: hasta ahora iba fija en 1.15×, y en iPhone suena bastante más rápida de lo esperado.
 

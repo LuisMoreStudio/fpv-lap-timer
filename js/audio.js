@@ -1,6 +1,7 @@
 // Sonidos (Web Audio) y voz. En móvil el audio solo suena si se activa dentro de un gesto del usuario.
 import { $, esc } from './dom.js';
 import { lsGet, lsSet } from './settings.js';
+import { state } from './state.js';
 
 export function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
 // Desbloqueo de audio en el primer toque: iOS/Android solo dejan sonar si se activa dentro de un gesto,
@@ -9,7 +10,16 @@ let ac = null, unlocked = false, keepAlive = null;
 function silentWav(){const n=800,b=new ArrayBuffer(44+n*2),d=new DataView(b);const w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,16000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+// Interruptor de experimento: con ?sinaudio en la dirección no se activa ninguno de los trucos de audio de iPhone
+// (sesión «playback», pista silenciosa en bucle, sonido silencioso). Sirve para comprobar si cortan o atenúan la voz.
+const NO_HACKS=typeof location!=='undefined'&&/[?&]sinaudio\b/.test(location.search);
 export function unlockAudio(){
+  if(NO_HACKS)return;
+  if(unlocked){ // ya desbloqueado: solo se reanuda lo que el sistema haya suspendido, sin volver a tocar la sesión de audio en cada toque
+    if(ac&&ac.state!=='running')ac.resume().catch(()=>{});
+    if(keepAlive&&keepAlive.paused)keepAlive.play().catch(()=>{});
+    return;
+  }
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   audio();
   if(ac){try{const bf=ac.createBuffer(1,1,22050),sr=ac.createBufferSource();sr.buffer=bf;sr.connect(ac.destination);sr.start(0)}catch(e){}}
@@ -70,10 +80,19 @@ function reportVoice(works, why = '') {
 }
 
 // Vigila una frase: si termina demasiado rápido, avisa. Los cortes que hacemos nosotros (cancel) no cuentan.
+// Además apunta con su tiempo todo lo que Safari notifica (inicio, palabras, pausas, errores, fin) en u.log,
+// que enseña «Probar voz» para diagnosticar. Que no llegue el evento de fin NO es un fallo: Safari a veces no lo envía.
 function watchVoice(u, text) {
-  let startedAt = 0;
-  u.addEventListener('start', () => { startedAt = performance.now(); });
+  const t0 = performance.now();
+  const at = () => Math.round(performance.now() - t0) + ' ms';
+  let startedAt = 0, words = 0, lastWord = '';
+  u.log = [];
+  u.addEventListener('start', () => { startedAt = performance.now(); u.log.push('inicio ' + at()); });
+  u.addEventListener('boundary', () => { words++; lastWord = at(); });
+  u.addEventListener('pause', () => u.log.push('pausa ' + at()));
+  u.addEventListener('resume', () => u.log.push('reanudada ' + at()));
   u.addEventListener('end', () => {
+    u.log.push(words + ' palabras (última a ' + (lastWord || '–') + ')', 'fin ' + at());
     if (!startedAt) return;
     const ms = performance.now() - startedAt;
     const min = MIN_MS_BASE + MIN_MS_PER_CHAR * text.length;
@@ -81,6 +100,7 @@ function watchVoice(u, text) {
     else reportVoice(false, 'la voz terminó en ' + Math.round(ms) + ' ms y debería tardar más de ' + min + ' ms');
   });
   u.addEventListener('error', e => {
+    u.log.push('error ' + e.error + ' ' + at());
     if (e.error === 'canceled' || e.error === 'interrupted') return;
     reportVoice(false, 'error del navegador: ' + e.error);
   });
@@ -128,9 +148,16 @@ export function initAudio(notify) {
     $('voice').checked = true;
     const u = say('Prueba de voz. Siete coma cuarenta y dos');
     $('voice').checked = wasOn;
-    let finished = false;
-    u.addEventListener('end', () => { finished = true; });
-    // Si pasados unos segundos la voz ni siquiera ha terminado, tampoco funciona.
-    setTimeout(() => { if (!finished) reportVoice(false, 'la voz no llegó a terminar en 4 s'); }, 4000);
+    // Pasados unos segundos se enseña lo que ha notificado Safari. Si no llegó el fin no se da por fallo (puede haberse oído bien).
+    setTimeout(() => {
+      const voz = u.voice ? u.voice.name + ' (' + u.voice.lang + ')' : 'la del sistema';
+      const sesion = typeof navigator !== 'undefined' && navigator.audioSession ? navigator.audioSession.type : 'no disponible';
+      const camara = state.stream ? 'encendida' : 'apagada';
+      const fin = u.log.some(e => e.startsWith('fin'));
+      if (!fin) { try { speechSynthesis.cancel(); } catch (e) { /* ya no hay nada que cortar */ } }
+      const detalle = 'Voz: ' + voz + ' · velocidad ' + (+$('voiceRate').value || 1) + '× · cámara ' + camara + ' · sesión de audio: ' + sesion
+        + (NO_HACKS ? ' · modo sinaudio' : '') + ' · eventos: ' + (u.log.join(', ') || 'ninguno');
+      $('voiceInfo').textContent = (fin ? '' : 'No llegó el aviso de fin (no es necesariamente un fallo: ¿se oyó entera?). ') + detalle;
+    }, 4500);
   };
 }

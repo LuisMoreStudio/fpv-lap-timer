@@ -25,12 +25,18 @@ globalThis.speechSynthesis = {
     setTimeout(() => {
       u.dispatchEvent(new Event('start'));
       if (behaviour.error) { const e = new Event('error'); e.error = behaviour.error; setTimeout(() => u.dispatchEvent(e), 2); return; }
-      setTimeout(() => u.dispatchEvent(new Event('end')), behaviour.durationMs);
+      if (behaviour.durationMs !== Infinity) setTimeout(() => u.dispatchEvent(new Event('end')), behaviour.durationMs); // Infinity: Safari no avisa del fin
     }, 1);
   },
 };
 
-const { say, initAudio } = await import('../js/audio.js');
+// Trucos de audio de iPhone: se cuentan las veces que se toca la sesión de audio y se crean contextos y pistas.
+let sessionSets = 0, contexts = 0, audioPlays = 0, bufferStarts = 0;
+Object.defineProperty(globalThis, 'navigator', { value: { audioSession: { set type(v) { sessionSets++; }, get type() { return 'playback'; } } }, configurable: true });
+globalThis.AudioContext = class { constructor() { contexts++; this.state = 'running'; } resume() { return Promise.resolve(); } createBuffer() { return {}; } createBufferSource() { return { connect() {}, start() { bufferStarts++; } }; } get destination() { return {}; } };
+globalThis.Audio = class { constructor() { this.paused = true; this.loop = false; } setAttribute() {} play() { audioPlays++; this.paused = false; return Promise.resolve(); } };
+
+const { say, initAudio, unlockAudio } = await import('../js/audio.js');
 initAudio(() => {});
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const warn = () => mk('audioWarn').hidden === false;
@@ -57,6 +63,7 @@ test('si se elige una voz, se usa esa', () => {
 });
 
 test('una voz que dura lo esperado no avisa', async () => {
+  mk('voiceRate').value = '1';
   behaviour = { durationMs: 250, error: null };
   mk('audioWarn').hidden = true;
   say('Salida');
@@ -96,6 +103,26 @@ test('la velocidad sale del deslizador, y por defecto es la normal (1)', () => {
   assert.equal(say('x').rate, 1.3);
   mk('voiceRate').value = '';
   assert.equal(say('x').rate, 1);
+});
+
+test('Probar voz: si no llega el evento de fin NO muestra el aviso rojo y enseña el diagnóstico', async () => {
+  behaviour = { durationMs: Infinity, error: null };   // la voz «se oye» pero Safari no avisa del final
+  mk('audioWarn').hidden = true;
+  mk('voiceInfo').textContent = '';
+  mk('bVoiceTest').onclick();
+  await wait(4700);
+  assert.equal(mk('audioWarn').hidden, true, 'sin aviso rojo');
+  assert.match(mk('voiceInfo').textContent, /No llegó el aviso de fin/);
+  assert.match(mk('voiceInfo').textContent, /inicio/);
+  assert.match(mk('voiceInfo').textContent, /velocidad/);
+});
+
+test('unlockAudio: los trucos de audio se activan una sola vez, por muchos toques que haya', () => {
+  for (let i = 0; i < 12; i++) unlockAudio();   // cuatro eventos por toque, varios toques
+  assert.equal(sessionSets, 1, 'la sesión de audio se fija una vez');
+  assert.equal(contexts, 1, 'un solo contexto de audio');
+  assert.equal(audioPlays, 1, 'la pista silenciosa se lanza una vez');
+  assert.equal(bufferStarts, 1, 'el sonido silencioso se lanza una vez');
 });
 
 test('con la casilla de voz desmarcada no habla', () => {
