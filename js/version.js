@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.14';
+export const APP_VERSION='0.10.15';
 export const NEWS=[
+ ['0.10.15','Scroll libre sobre la cámara: la puerta solo se marca con el botón «Marcar puerta». Un toque o un pellizco ya no cambian la puerta.'],
  ['0.10.14','Al cambiar de resolución o de cámara se reinicia el elemento de vídeo para que Safari no conserve el tamaño anterior; la proporción sale de la propia cámara.'],
  ['0.10.13','La imagen de la cámara se adapta sola al cambiar de resolución u orientación y ocupa todo el ancho en el móvil en vertical, sin franjas negras.'],
  ['0.10.12','Espera automática: si no se usa durante unos minutos (ajustable), la cámara se apaga para ahorrar batería; un toque la reactiva. Nunca con la carrera armada.'],

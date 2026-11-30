@@ -40,7 +40,7 @@ async function startCam(){
     // la proporción del recuadro sale ya de los datos de la cámara, sin esperar a que el elemento de vídeo la anuncie
     if(s.width&&s.height)cam.style.setProperty('--ar',(s.width/s.height).toFixed(4));
     $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
-    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;$('camNote').hidden=true;
+    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;$('bRoi').disabled=false;$('camNote').hidden=true;
     try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
     audio();state.prev=null;state.prevG=null;
     state.lastFrameAt=performance.now();state.stallStage=0;listCams();emit('camera-started');
@@ -53,7 +53,7 @@ function camLostHandler(){if(!state.stream)return;const wasArmed=state.armed;sto
   emit('camera-lost')}
 function resumeVideo(){v.play().catch(()=>{});emit('camera-resume')}
 function stopCam(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;v.srcObject=null;state.armed=false;
-  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;emit('camera-stopped');state.wakeLock?.release?.();}
+  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal','bRoi'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;emit('camera-stopped');state.wakeLock?.release?.();}
 const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam()}};
 
 // Pone la cámara en espera para ahorrar batería (la pide standby.js). Un toque sobre la imagen la reactiva.
@@ -69,7 +69,7 @@ export function standbyCam() {
 
 // Enlaza los controles de cámara y los vigilantes, y arranca sola si el permiso ya estaba concedido.
 export function initCamera() {
-  cam.addEventListener('click',()=>{if(!state.stream&&state.camLost){state.camLost=false;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none';state.msgUntil=0;startCam()}});
+  cam.addEventListener('click',()=>{if(!state.stream&&state.camLost){state.camLost=false;$('hint').textContent='Pulsa «Marcar puerta» y arrastra sobre la imagen';if(lsGet('roi'))$('hint').style.display='none';state.msgUntil=0;startCam()}});
   // Vigilante de imagen congelada. Si no llegan fotogramas nuevos: 2 s → reintenta reproducir y rearma el bucle;
   // 5 s → reinicia la cámara sin parar la carrera (los pases siguen guardados). Más de 3 reinicios en un minuto → se da por perdida.
 
@@ -88,7 +88,7 @@ export function initCamera() {
       state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam();
     }
   },1000);
-  $('bCam').onclick=()=>{if(state.stream)stopCam();else{if(state.camLost){state.camLost=false;state.msgUntil=0;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
+  $('bCam').onclick=()=>{if(state.stream)stopCam();else{if(state.camLost){state.camLost=false;state.msgUntil=0;$('hint').textContent='Pulsa «Marcar puerta» y arrastra sobre la imagen';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
   $('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
   v.addEventListener('pause',()=>{if(state.stream&&document.visibilityState==='visible')resumeVideo()});
   document.addEventListener('visibilitychange',async()=>{if(state.stream&&document.visibilityState==='visible'){state.lastFrameAt=performance.now();resumeVideo();try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}});

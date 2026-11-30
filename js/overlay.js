@@ -37,7 +37,8 @@ function osd(r,k){
   txt(($('pilot').value||'').toUpperCase().slice(0,16),X+pad,Y+pad+u*1.5,'left',0.8,'#cfe');
   if(DEBUG){const p=state.prof;txt('LEE '+p.read.toFixed(1)+'  CAP '+p.cap.toFixed(1)+'  CMP '+p.diff.toFixed(1)+'  LOG '+p.logic.toFixed(1)+'  DIB '+p.draw.toFixed(1),X+pad,Y+pad+u*2.5,'left',0.7,'#ffd84d');
     txt('LEE = COPIA '+p.l1.toFixed(1)+' + PUERTA '+p.l2.toFixed(1)+' + GLOBAL '+p.l3.toFixed(1),X+pad,Y+pad+u*3.4,'left',0.7,'#ffd84d')
-    txt('VID '+v.videoWidth+'x'+v.videoHeight+'  CAJA '+cam.clientWidth+'x'+cam.clientHeight+'  AR '+cam.style.getPropertyValue('--ar'),X+pad,Y+pad+u*4.3,'left',0.7,'#ffd84d')}
+    txt('VID '+v.videoWidth+'x'+v.videoHeight+'  CAJA '+cam.clientWidth+'x'+cam.clientHeight+'  AR '+cam.style.getPropertyValue('--ar'),X+pad,Y+pad+u*4.3,'left',0.7,'#ffd84d');
+    const vb=v.getBoundingClientRect();txt('ELEM '+Math.round(vb.width)+'x'+Math.round(vb.height)+'  r '+Math.round(r.w)+'x'+Math.round(r.h)+'+'+Math.round(r.x)+'+'+Math.round(r.y),X+pad,Y+pad+u*5.2,'left',0.7,'#ffd84d')}
   // arriba derecha: crono de la vuelta en curso, grande; en rojo si va peor que la mejor
   txt(fmt(cur),X+W-pad,Y+pad,'right',1.9,best&&cur>best?'#ff6f59':'#3dffa8');
   // arriba centro: estado

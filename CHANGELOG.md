@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.15 · 30 nov 2026
+- Nuevo botón «Marcar puerta». La puerta solo se dibuja arrastrando sobre la imagen en ese modo, que se cierra solo al terminar el arrastre (o con «✔ Listo»).
+- Fuera del modo puerta, la imagen de la cámara deja pasar el scroll con el dedo: ya no se queda atascada y un pellizco o un toque no crean una puerta nueva.
+- Un toque sin arrastrar en modo puerta cancela y conserva la puerta anterior (antes la reiniciaba al centro). Un segundo dedo se ignora.
+
 ## 0.10.14 · 30 nov 2026
 - Al cambiar de resolución (mayor o menor) o de cámara, la imagen se quedaba dibujada al tamaño anterior, con márgenes negros. Ahora se reinicia el elemento de vídeo antes de conectar el nuevo flujo y la proporción del recuadro se toma de los datos de la cámara.
 - `?debug` añade una línea con las medidas reales (vídeo, recuadro y proporción) para diagnosticar casos así.
