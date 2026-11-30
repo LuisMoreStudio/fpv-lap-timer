@@ -43,3 +43,9 @@ Criterio AC5: la v0.11.0 debe medir **≥ 48 fps** en las mismas condiciones.
 
 ## T021
 - README con estructura, comandos y diagnóstico; CHANGELOG 0.11.0; `APP_VERSION` 0.11.0.
+
+## T022 · Cierre
+- Publicado en producción el 30 nov 2026: `main` a `a1549f1`, v0.11.0. Comprobado que https://fpv-lap-timer-lemon.vercel.app sirve `js/version.js` con `APP_VERSION='0.11.0'` y que `/`, `css/app.css`, `js/app.js`, `js/detector.js` y `manifest.json` responden 200.
+- Pendiente (solo posible tras publicar, mismo origen): que el usuario compruebe en producción que su historial, puerta y ajustes de la v0.10.x siguen ahí (AC1). Rollback disponible en Vercel.
+- Rama `preview-refactor` en GitHub: queda para borrar cuando el usuario lo confirme.
+- Siguiente decidido por el usuario: fase de detección en GPU (WebGL) con su propia especificación y respaldo al sistema actual; después las fases 2 a 5 del plan de mejora (offline, modos de carrera, pilotos y circuitos, análisis).
