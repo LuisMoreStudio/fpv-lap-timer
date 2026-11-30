@@ -59,7 +59,7 @@ function captureBox(vw,vh){ // zona de la puerta ampliada un 60 % para ver el co
   const x=Math.max(0,Math.min(vw-w,cx-w/2)),y=Math.max(0,Math.min(vh-h,cy-h/2));
   const s=Math.min(1,capW/w);return{x,y,w,h,cw:Math.round(w*s),ch:Math.round(h*s),s}
 }
-function grabTo(c,b){c.width=b.cw;c.height=b.ch;c.getContext('2d').drawImage(v,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
+function grabTo(c,b){if(c.width!==b.cw)c.width=b.cw;if(c.height!==b.ch)c.height=b.ch;c.getContext('2d').drawImage(v,b.x,b.y,b.w,b.h,0,0,b.cw,b.ch)}
 function copyFrame(src,b,label){
   const c=document.createElement('canvas');c.width=b.cw;c.height=b.ch;const g=c.getContext('2d');g.drawImage(src,0,0);
   const vw=v.videoWidth,vh=v.videoHeight;g.strokeStyle='#3dffa8';g.lineWidth=1.5;
@@ -82,16 +82,26 @@ function loop(){
   const gen=state.loopGen;
   const cb=(now,meta)=>{
     if(gen!==state.loopGen)return;
-    state.lastFrameAt=performance.now();
+    const t=performance.now();
+    state.lastFrameAt=t;
+    // fps reales de la cámara: se cuentan todos los fotogramas, se procesen o no
+    state.fCount++;if(t-state.fT>1000){state.fps=state.fCount*1000/(t-state.fT);state.fCount=0;state.fT=t}
+    // Sin carrera armada, sin calibración y sin captura en curso la detección no se usa:
+    // basta con ~15 fotogramas por segundo para el medidor y la puerta. Ahorra CPU y batería.
+    const idle=!state.armed&&!state.calib&&!state.pend&&!drag; // arrastrar la puerta también cuenta como actividad
+    if(idle&&t-state.lastProcAt<IDLE_FRAME_MS){loop();return}
+    state.lastProcAt=t;
     try{process(meta&&meta.captureTime?meta.captureTime:now)}catch(e){console.error('Error en el fotograma',e)}
+    state.procMs=state.procMs*0.9+(performance.now()-t)*0.1; // coste medio de procesar un fotograma
     loop();
   };
   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(cb);else requestAnimationFrame(t=>cb(t,null));
 }
+const IDLE_FRAME_MS=66;
 function rearmLoop(){state.loopGen++;loop()}
 function process(ts){
   if(!v.videoWidth)return;
-  state.fCount++;const pn=performance.now();if(pn-state.fT>1000){state.fps=state.fCount*1000/(pn-state.fT);state.fCount=0;state.fT=pn}
+  const pn=performance.now();
   const vw=v.videoWidth,vh=v.videoHeight;
   // ROI a resolución casi nativa (máx. 420 px de lado) para no perder drones de pocos píxeles
   const rw=state.roi.w*vw,rh=state.roi.h*vh,k=Math.min(1,420/Math.max(rw,rh));
@@ -102,22 +112,26 @@ function process(ts){
   gctx.drawImage(v,0,0,vw,vh,0,0,64,36);
   const g=gctx.getImageData(0,0,64,36).data;
   // fotograma al búfer de capturas
-  const b=captureBox(vw,vh);state.capBox=b;grabTo(ring[state.ringI],b);const curC=ring[state.ringI];state.ringI=(state.ringI+1)%RING;
+  // El búfer de capturas solo hace falta con la carrera armada y las capturas activas (o mientras se acaba una captura).
+  const capturing=(state.armed&&$('capOn').checked)||state.pend;
+  let b=null,curC=null;
+  if(capturing){b=captureBox(vw,vh);state.capBox=b;grabTo(ring[state.ringI],b);curC=ring[state.ringI];state.ringI=(state.ringI+1)%RING}
   const th=+$('pix').value*3;let ch=0,gch=0;
   if(state.prev&&state.prev.length===a.length){for(let i=0;i<a.length;i+=4){if(Math.abs(a[i]-state.prev[i])+Math.abs(a[i+1]-state.prev[i+1])+Math.abs(a[i+2]-state.prev[i+2])>th)ch++}}
   if(state.prevG){for(let i=0;i<g.length;i+=4){if(Math.abs(g[i]-state.prevG[i])+Math.abs(g[i+1]-state.prevG[i+1])+Math.abs(g[i+2]-state.prevG[i+2])>th)gch++}}
   state.prev=a;state.prevG=g;
   const frac=ch/(a.length/4)*100,gfrac=gch/(g.length/4)*100,sens=+$('sens').value;
   state.peak=Math.max(frac,state.peak*0.92);
-  $('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%';
+  const uiTick=pn-state.uiT>=50; // medidor y crono: 20 veces por segundo bastan
+  if(uiTick){state.uiT=pn;$('mi').style.width=meterPos(frac)+'%';$('mu').style.width=meterPos(state.peak)+'%'}
   // fotogramas posteriores de una captura en curso
   if(state.pend){state.pend.frames.push(copyFrame(curC,b,'+'+(state.pend.frames.length-2)));if(state.pend.frames.length>=5){finishCapture(state.pend);state.pend=null}}
   // calibración
   if(state.calib){state.calib.max=Math.max(state.calib.max,frac);if(pn>state.calib.until){const s=Math.max(0.1,Math.ceil((state.calib.max*1.6+0.2)*10)/10);$('sens').value=Math.min(20,s);lsSet('cfg_sens',$('sens').value);labels();
     $('bCal').textContent='Calibrar ruido';$('bCal').disabled=false;flashMsg('Ruido máx. '+state.calib.max.toFixed(2)+' % → sensibilidad '+(+$('sens').value).toFixed(1)+' %');state.calib=null}}
   else if(state.armed&&frac>=sens&&gfrac<40)cross(ts,false,frac,curC);
-  if(running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
-  draw(frac>=sens);
+  if(uiTick&&running())$('cur').textContent=fmt((pn-state.crosses[state.crosses.length-1].t)/1000);
+  if(pn-state.drawT>=33){state.drawT=pn;draw(frac>=sens)} // el OSD se redibuja como mucho 30 veces por segundo
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 }
 function cross(ts,manual,pct,curC){

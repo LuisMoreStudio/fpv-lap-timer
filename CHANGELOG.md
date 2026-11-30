@@ -5,6 +5,12 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.8 · 30 nov 2026
+- Menos CPU y batería con la cámara encendida: sin carrera armada, sin calibración y sin captura en curso se procesan unos 15 fotogramas por segundo en lugar de 60. Al armar vuelve a procesar todos.
+- El búfer de capturas (que copiaba el vídeo a un lienzo en cada fotograma) solo trabaja con la carrera armada y las capturas activas, y ya no reasigna el tamaño del lienzo cada vez.
+- El OSD se redibuja como máximo 30 veces por segundo y a una resolución máxima de 2×. El medidor y el crono se actualizan 20 veces por segundo.
+- Los fps del OSD siguen siendo los de la cámara (se cuentan todos los fotogramas). Nuevo: el OSD muestra el coste medio por fotograma en milisegundos.
+
 ## 0.10.7 · 30 nov 2026
 - Botones, campos de texto y desplegables con borde claro (contraste 4.6:1; antes 1.4:1) y fondo propio: ya se distinguen del fondo.
 - Una acción principal por momento: «Activar cámara» antes de encender, «Armar» con la cámara lista, «Parar» en rojo con texto oscuro legible.

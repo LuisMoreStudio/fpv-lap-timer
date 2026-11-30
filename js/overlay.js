@@ -9,9 +9,10 @@ export function fitCam(){if(v.videoWidth&&v.videoHeight)cam.style.setProperty('-
 export function videoRect(){const W=cam.clientWidth,H=cam.clientHeight,vw=v.videoWidth||16,vh=v.videoHeight||9;
   const s=Math.min(W/vw,H/vh);return{w:vw*s,h:vh*s,x:(W-vw*s)/2,y:(H-vh*s)/2}}
 export function draw(hot){
-  const W=Math.round(cam.clientWidth*devicePixelRatio),H=Math.round(cam.clientHeight*devicePixelRatio);
+  const dpr=Math.min(devicePixelRatio,2); // más de 2× no se nota en el OSD y cuesta mucho redibujar
+  const W=Math.round(cam.clientWidth*dpr),H=Math.round(cam.clientHeight*dpr);
   if(ov.width!==W)ov.width=W;if(ov.height!==H)ov.height=H; // reasignar el tamaño en cada fotograma reserva el canvas de nuevo
-  const r=videoRect(),k=devicePixelRatio;ctx.clearRect(0,0,W,H);
+  const r=videoRect(),k=dpr;ctx.clearRect(0,0,W,H);
   ctx.lineWidth=3*k;ctx.strokeStyle=hot?'#ff6f59':'#3dffa8';ctx.fillStyle=hot?'rgba(255,111,89,.18)':'rgba(61,255,168,.08)';
   const x=(r.x+state.roi.x*r.w)*k,y=(r.y+state.roi.y*r.h)*k,w=state.roi.w*r.w*k,h=state.roi.h*r.h*k;
   ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
@@ -40,6 +41,6 @@ function osd(r,k){
   // abajo derecha: media, total, fps
   const s=stats(ts);
   txt('AVG '+(s?fmt(s.avg):'--.--'),X+W-pad,by,'right',0.9);
-  txt((state.fps|0)+'FPS  '+state.peak.toFixed(1)+'%',X+W-pad,by+u*1.3,'right',0.9,state.fps&&state.fps<45?'#ffb3a6':'#fff');
+  txt((state.fps|0)+'FPS  '+state.peak.toFixed(1)+'%  '+state.procMs.toFixed(1)+'ms',X+W-pad,by+u*1.3,'right',0.9,state.fps&&state.fps<45?'#ffb3a6':'#fff');
   ctx.textAlign='left';ctx.textBaseline='alphabetic';
 }
