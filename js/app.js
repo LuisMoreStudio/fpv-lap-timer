@@ -45,7 +45,7 @@ async function startCam(){
     stream.getVideoTracks().forEach(tr=>{tr.addEventListener('ended',camLostHandler);tr.addEventListener('unmute',resumeVideo)});
     const s=stream.getVideoTracks()[0].getSettings();settingsTxt=(s.width||'?')+'×'+(s.height||'?')+' @'+Math.round(s.frameRate||0);
     $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
-    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;
+    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;$('camNote').hidden=true;armUI();
     try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
     audio();prev=null;prevG=null;
     lastFrameAt=performance.now();stallStage=0;listCams();rearmLoop();
@@ -78,7 +78,7 @@ setInterval(()=>{
   }
 },1000);
 function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;armed=false;
-  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);armUI();wakeLock?.release?.();}
+  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;armUI();wakeLock?.release?.();}
 $('bCam').onclick=()=>{if(stream)stopCam();else{if(camLost){camLost=false;msgUntil=0;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
 const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;startCam()}};
 $('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
@@ -90,7 +90,7 @@ $('bArm').onclick=()=>{
   armUI();
 };
 const running=()=>armed&&crosses.length>0;
-function armUI(){const b=$('bArm');b.textContent=armed?'Parar':'Armar';b.className=armed?'stop':''}
+function armUI(){const b=$('bArm');b.textContent=armed?'Parar':'Armar';b.className=armed?'stop':(stream?'pri':'')}
 $('bMan').onclick=()=>{if(armed)cross(performance.now(),true,0)};
 $('bUndo').onclick=()=>{const c=crosses.pop();if(c&&c.cap)capDel(c.cap);
   tLastCross=crosses.length?crosses[crosses.length-1].t:-1e9; // sin esto el siguiente pase real podía ignorarse por vuelta mínima
@@ -296,7 +296,7 @@ function renderHist(){
     const fecha=d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
     return `<div class="hrow"><div class="hmain"><b>${fecha}</b>${h.p?' · '+esc(h.p):''}</div>`+
      `<div class="hstats"><span>${s.n} ${s.n===1?'vuelta':'vueltas'}</span><span>Mejor <b>${fmt(s.best)}</b></span><span>Media ${fmt(s.avg)}</span></div>`+
-     `<div class="hact">${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button>`:''}<button class="sm" data-pdf="${i}">PDF</button><button class="sm" data-del="${i}">✕ Borrar</button></div></div>`}).join('');
+     `<div class="hact">${h.sid?`<button class="sm" data-caps="${esc(h.sid)}">Capturas</button>`:''}<button class="sm" data-pdf="${i}">PDF</button><button class="sm danger" data-del="${i}">✕ Borrar</button></div></div>`}).join('');
 }
 let pendingDel=null;
 $('hist').addEventListener('click',async e=>{

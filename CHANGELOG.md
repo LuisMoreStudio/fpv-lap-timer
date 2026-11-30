@@ -5,6 +5,13 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.7 · 30 nov 2026
+- Botones, campos de texto y desplegables con borde claro (contraste 4.6:1; antes 1.4:1) y fondo propio: ya se distinguen del fondo.
+- Una acción principal por momento: «Activar cámara» antes de encender, «Armar» con la cámara lista, «Parar» en rojo con texto oscuro legible.
+- Los botones desactivados llevan borde discontinuo y una nota que dice por qué (activa la cámara).
+- Desplegables con título destacado y flecha que gira; los desplegables de selección con flecha propia.
+- «Borrar» y «Vaciar capturas» en rojo contorneado. Mejor respuesta al tocar. Casillas de 24 px. Etiquetas de 14 px.
+
 ## 0.10.6 · 30 nov 2026
 - Si la imagen de la cámara se congela, la app lo detecta: a los 2 s reintenta reproducir y a los 5 s reinicia la cámara. La carrera sigue armada y los pases se conservan.
 - Un error en un solo fotograma ya no deja la detección, el OSD y el contador parados para siempre.

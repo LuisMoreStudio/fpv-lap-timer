@@ -1,7 +1,8 @@
 // ---------- versión ----------
 // Regla: cada cambio publicado sube la versión aquí y en CHANGELOG.md, con su etiqueta vX.Y.Z en Git.
-export const APP_VERSION='0.10.6';
+export const APP_VERSION='0.10.7';
 export const NEWS=[
+ ['0.10.7','Botones, campos y desplegables con contorno claro; la acción principal destaca; los botones desactivados explican por qué; borrar se distingue en rojo.'],
  ['0.10.6','Imagen congelada: la app detecta que la cámara se ha parado y la recupera sola, sin parar la carrera, y un error en un fotograma ya no detiene la detección.'],
  ['0.10.5','Aviso fijo cuando la voz no suena (modo silencio, sin volumen o sin voz en español) y «Probar voz» dice si funciona.'],
  ['0.10.4','«Probar voz» muestra un diagnóstico en pantalla (voces, voz elegida, eventos y sesión de audio) para saber por qué no suena.'],
