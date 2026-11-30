@@ -6,9 +6,11 @@ import { fmt, stats, lapList, removeCross } from './laps.js';
 import { $, esc } from './dom.js';
 import { lsGet, lsSet, load, save, labels, meterPos, initSettings } from './settings.js';
 import { capPut, capGet, capDel, capBySid, capClear, usage, initStore } from './store.js';
-import { audio, unlockAudio, sound, say, initAudio } from './audio.js';
+import { sound, say, initAudio } from './audio.js';
 import { APP_VERSION, NEWS } from './version.js';
-import { state, running } from './state.js';
+import { state, running, on } from './state.js';
+import { flashMsg } from './status.js';
+import { initCamera } from './camera.js';
 import { draw, videoRect, fitCam } from './overlay.js';
 import { initPdf, pdfFromHist } from './pdf.js';
 import { initFullscreen } from './fullscreen.js';
@@ -22,70 +24,7 @@ const glob=document.createElement('canvas'),gctx=glob.getContext('2d',{willReadF
 initSettings();
 
 initStore();
-// ---------- cámara ----------
-async function listCams(){
-  try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-    const cur=lsGet('cfg_cam')||'';
-    $('camSel').innerHTML='<option value="">Trasera (por defecto)</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||('Cámara '+(i+1)))}</option>`).join('');
-    $('camSel').value=ds.some(d=>d.deviceId===cur)?cur:'';
-  }catch(e){}
-}
-function constraints(){
-  const q=$('qual').value,id=$('camSel').value;
-  const video={width:{ideal:q==='720'?1280:1920},height:{ideal:q==='720'?720:1080},frameRate:{ideal:q==='1080s'?30:60}};
-  if(id)video.deviceId={exact:id};else video.facingMode={ideal:'environment'};
-  return{audio:false,video};
-}
-async function startCam(){
-  unlockAudio();
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('st').innerHTML='<span style="color:var(--warn)">Este navegador no da acceso a la cámara. Ábrela en Chrome o Safari.</span>';return}
-  $('st').textContent='Pidiendo permiso de cámara…';
-  const slow=setTimeout(()=>{if(!state.stream)$('st').innerHTML='<span style="color:var(--warn)">El navegador no responde al permiso. Revisa el icono de cámara en la barra de direcciones o los permisos de cámara del sistema.</span>'},6000);
-  try{
-    state.stream=await navigator.mediaDevices.getUserMedia(constraints());
-    clearTimeout(slow);
-    v.srcObject=state.stream;await v.play();
-    // Si el navegador o el sistema corta la cámara (aviso de "cámara en uso", otra app, bloqueo de pantalla…), lo detectamos
-    state.stream.getVideoTracks().forEach(tr=>{tr.addEventListener('ended',camLostHandler);tr.addEventListener('unmute',resumeVideo)});
-    const s=state.stream.getVideoTracks()[0].getSettings();state.settingsTxt=(s.width||'?')+'×'+(s.height||'?')+' @'+Math.round(s.frameRate||0);
-    $('bCam').textContent='Apagar cámara';$('bCam').classList.remove('pri');
-    $('bArm').disabled=false;$('bMan').disabled=false;$('bCal').disabled=false;$('camNote').hidden=true;armUI();
-    try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
-    audio();state.prev=null;state.prevG=null;
-    state.lastFrameAt=performance.now();state.stallStage=0;listCams();rearmLoop();
-  }catch(e){clearTimeout(slow);state.stream=null;const m={NotAllowedError:'permiso denegado (icono de cámara en la barra de direcciones → Permitir)',NotFoundError:'no se encuentra esa cámara',NotReadableError:'la cámara la está usando otra app',OverconstrainedError:'esa cámara no admite esta calidad, prueba otra'};
-    $('st').innerHTML='<span style="color:var(--warn)">Sin cámara: '+esc(m[e.name]||e.name||e)+'</span>';}
-}
 
-function camLostHandler(){if(!state.stream)return;const wasArmed=state.armed;stopCam();state.camLost=true;
-  $('hint').style.display='';$('hint').textContent='Cámara desactivada · toca aquí para reactivarla';
-  state.msgUntil=performance.now()+600000;$('st').innerHTML='<span style="color:var(--warn)">El navegador ha cortado la cámara'+(wasArmed?' (carrera parada; las vueltas siguen guardadas)':'')+'. Pulsa Activar cámara o toca la imagen.</span>';
-  if(cam.classList.contains('mini'))setMini&&setMini()}
-cam.addEventListener('click',()=>{if(!state.stream&&state.camLost){state.camLost=false;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none';state.msgUntil=0;startCam()}});
-// Vigilante de imagen congelada. Si no llegan fotogramas nuevos: 2 s → reintenta reproducir y rearma el bucle;
-// 5 s → reinicia la cámara sin parar la carrera (los pases siguen guardados). Más de 3 reinicios en un minuto → se da por perdida.
-
-function resumeVideo(){v.play().catch(()=>{});rearmLoop()}
-setInterval(()=>{
-  if(!state.stream)return;
-  if(!state.stream.active){camLostHandler();return}
-  if(document.visibilityState!=='visible'){state.lastFrameAt=performance.now();return} // en segundo plano no hay fotogramas, es normal
-  const idle=performance.now()-state.lastFrameAt;
-  if(idle<2000){state.stallStage=0;return}
-  if(state.stallStage===0){state.stallStage=1;resumeVideo();flashMsg('Imagen parada: reintentando…');return}
-  if(state.stallStage===1&&idle>5000){
-    state.stallStage=2;
-    const now=performance.now();state.restarts=state.restarts.filter(t=>now-t<60000);state.restarts.push(now);
-    if(state.restarts.length>3){camLostHandler();return}
-    flashMsg('La cámara se había congelado: reiniciada'+(state.armed?'. La carrera sigue armada.':'.'));
-    state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam();
-  }
-},1000);
-function stopCam(){if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=null;v.srcObject=null;state.armed=false;
-  $('bCam').textContent='Activar cámara';$('bCam').classList.add('pri');['bArm','bMan','bCal'].forEach(b=>$(b).disabled=true);$('camNote').hidden=false;armUI();state.wakeLock?.release?.();}
-$('bCam').onclick=()=>{if(state.stream)stopCam();else{if(state.camLost){state.camLost=false;state.msgUntil=0;$('hint').textContent='Arrastra sobre la imagen para marcar la puerta';if(lsGet('roi'))$('hint').style.display='none'}startCam()}};
-const restart=()=>{lsSet('cfg_cam',$('camSel').value);if(state.stream){state.stream.getTracks().forEach(t=>t.stop());state.stream=null;startCam()}};
-$('camSel').addEventListener('change',restart);$('qual').addEventListener('change',restart);
 
 // ---------- armado / pases ----------
 $('bArm').onclick=()=>{
@@ -110,7 +49,6 @@ cam.addEventListener('pointerdown',e=>{if(cam.classList.contains('mini'))return;
 cam.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e);
   state.roi={x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)}});
 cam.addEventListener('pointerup',()=>{if(!drag)return;drag=null;if(state.roi.w<.01||state.roi.h<.01)state.roi={x:.4,y:.3,w:.2,h:.4};save('roi',state.roi);state.prev=null;$('hint').style.display='none'});
-v.addEventListener('pause',()=>{if(state.stream&&document.visibilityState==='visible')resumeVideo()});
 v.addEventListener('loadedmetadata',fitCam);v.addEventListener('resize',()=>{fitCam();state.prev=null;state.prevG=null});
 
 // ---------- búfer de fotogramas para capturas ----------
@@ -182,7 +120,6 @@ function process(ts){
   draw(frac>=sens);
   if((!state.msgUntil||pn>state.msgUntil)&&pn-state.stT>100&&(state.stT=pn))$('st').innerHTML=(state.armed?(running()?'<b>En carrera</b>':'<b>Armado</b> · esperando 1ª pasada')+' · ':'Cámara lista · ')+(state.fps|0)+' fps · '+state.settingsTxt;
 }
-function flashMsg(t){state.msgUntil=performance.now()+4000;$('st').innerHTML='<b>'+esc(t)+'</b>'}
 function cross(ts,manual,pct,curC){
   if(!manual&&ts-state.tLastCross<+$('minLap').value*1000){if(ts-state.tLastCross>300)state.ignored++,$('ign').textContent='· '+state.ignored+' disparos ignorados por vuelta mínima';return}
   state.tLastCross=ts;
@@ -315,9 +252,11 @@ setInterval(setMini,500);
 $('ver').textContent='v'+APP_VERSION;$('ver2').textContent='· v'+APP_VERSION;
 $('news').innerHTML=NEWS.map(([v,t])=>'<b>v'+v+'</b> · '+esc(t)).join('<br>');
 const seenV=lsGet('cfg_seenVersion');if(seenV&&seenV!==APP_VERSION)state.msgUntil=performance.now()+5000,$('st').innerHTML='<b>Actualizada a v'+APP_VERSION+'</b>';lsSet('cfg_seenVersion',APP_VERSION);
-document.addEventListener('visibilitychange',async()=>{if(state.stream&&document.visibilityState==='visible'){state.lastFrameAt=performance.now();resumeVideo();try{state.wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}});
 if(lsGet('roi'))$('hint').style.display='none';
-if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices)listCams();
-// Si el navegador ya tiene concedido el permiso de cámara para este sitio, la cámara arranca sola al abrir la app
-try{navigator.permissions&&navigator.permissions.query({name:'camera'}).then(p=>{if(p.state==='granted'&&!state.stream&&lsGet('cfg_autocam')!=='0')startCam()}).catch(()=>{})}catch(e){}
+// La cámara avisa con eventos; aquí se enlazan con la interfaz y el bucle de detección.
+on('camera-started',()=>{armUI();rearmLoop()});
+on('camera-stopped',armUI);
+on('camera-resume',rearmLoop);
+on('camera-lost',()=>{if(cam.classList.contains('mini'))setMini()});
+initCamera();
 renderLaps();renderHist();armUI();
