@@ -5,6 +5,11 @@ Cada cambio que se publica es una versión nueva (versionado semántico: MAYOR.M
 - **PARCHE** (0.0.x): arreglos y ajustes.
 Cada versión se publica con un commit que empieza por `vX.Y.Z:` y se ve en la app (cabecera y "Novedades").
 
+## 0.10.16 · 30 nov 2026
+- El contador de capturas ya no depende solo de la estimación del navegador (que tarda en actualizarse al borrar): muestra «N capturas · X MB» contadas de la propia base de datos y, aparte, lo que cuenta el navegador en total.
+- «Vaciar todas las capturas» comprueba que no queda ninguna; si el borrado normal no funciona, borra y recrea la base entera. Si aun así falla, lo avisa en el botón (antes el error se tragaba en silencio).
+- Las miniaturas liberan su memoria al borrar capturas.
+
 ## 0.10.15 · 30 nov 2026
 - Nuevo botón «Marcar puerta». La puerta solo se dibuja arrastrando sobre la imagen en ese modo, que se cierra solo al terminar el arrastre (o con «✔ Listo»).
 - Fuera del modo puerta, la imagen de la cámara deja pasar el scroll con el dedo: ya no se queda atascada y un pellizco o un toque no crean una puerta nueva.

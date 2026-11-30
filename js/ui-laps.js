@@ -62,10 +62,10 @@ $('vClose').onclick=()=>{$('view').classList.remove('on')};
 document.addEventListener('keydown',e=>{if(!$('view').classList.contains('on'))return;if(e.key==='Escape')$('vClose').onclick();if(e.key==='ArrowLeft')$('vPrev').onclick();if(e.key==='ArrowRight')$('vNext').onclick()});
 $('vDel').onclick=()=>{ // pase falso: se quita y las dos vueltas de alrededor quedan fusionadas en una
   const id=vList[vIdx],ci=state.crosses.findIndex(x=>x.cap===id);if(ci<0)return;
-  state.crosses=removeCross(state.crosses,ci);capDel(id);thumbs.delete(id);vList.splice(vIdx,1);
+  state.crosses=removeCross(state.crosses,ci);capDel(id);if(thumbs.has(id)){URL.revokeObjectURL(thumbs.get(id));thumbs.delete(id)}vList.splice(vIdx,1);
   if(ci===state.crosses.length&&state.crosses.length)state.tLastCross=state.crosses[state.crosses.length-1].t;
   renderLaps();usage();if(!vList.length)$('vClose').onclick();else{vIdx=Math.min(vIdx,vList.length-1);showView()}
 };
 
 // Vacía la caché de miniaturas (al borrar todas las capturas).
-export const clearThumbs = () => thumbs.clear();
+export const clearThumbs = () => { thumbs.forEach(url => URL.revokeObjectURL(url)); thumbs.clear(); };

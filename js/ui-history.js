@@ -34,7 +34,14 @@ $('hist').addEventListener('click',async e=>{
 let clearArm=false;
 $('bClear').onclick=async()=>{
   if(!clearArm){clearArm=true;$('bClear').textContent='Pulsa otra vez para borrar todas las capturas';$('bClear').classList.add('stop');setTimeout(()=>{clearArm=false;$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop')},3000);return}
-  clearArm=false;await capClear();clearThumbs();state.crosses.forEach(c=>c.cap=null);$('bClear').textContent='Vaciar todas las capturas';$('bClear').classList.remove('stop');renderLaps();usage();
+  clearArm=false;
+  $('bClear').textContent='Borrando…';$('bClear').classList.remove('stop');
+  const ok=await capClear();
+  clearThumbs();state.crosses.forEach(c=>c.cap=null);
+  renderLaps();usage();
+  setTimeout(usage,1500); // el navegador tarda en actualizar su propia estimación
+  $('bClear').textContent=ok?'Vaciar todas las capturas':'No se pudo borrar todo: prueba otra vez';
+  if(!ok)setTimeout(()=>{$('bClear').textContent='Vaciar todas las capturas'},4000);
 };
 $('bCsv').onclick=()=>{
   const rows=[['fecha','piloto','vuelta','tiempo_s']];
